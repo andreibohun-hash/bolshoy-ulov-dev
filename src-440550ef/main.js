@@ -5,6 +5,7 @@ import { createCore, ST, DT } from './core.js';
 import { createGullLife } from './gull-life.js';
 import { createStage } from './stage.js';
 import { createInput } from './input.js';
+import { createAds } from './ads.js';
 
 const $ = id => document.getElementById(id), app = $('app'), canvas = $('c'), Q = new URLSearchParams(location.search), HASH = location.hash.slice(1);
 const V = THREE.Vector3, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), mix = (a, b, k) => a + (b - a) * k, smooth = k => { k = clamp(k, 0, 1); return k * k * (3 - 2 * k); }, ang = a => Math.atan2(Math.sin(a), Math.cos(a));
@@ -28,6 +29,7 @@ const mod = async (path, make) => { total++; let r = nil; if (!(Q.get('off') || 
 let stage; try { stage = createStage(canvas, app); } catch (e) { $('load').textContent = 'Не удалось включить 3D-графику. Обнови страницу.'; throw e; }
 const { scene, cam, eye, grade } = stage;
 if (save.q >= 0 && save.q < 2 && Date.now() - (save.qAt || 0) < 864e5) stage.setQuality(save.q); else if (stage.touch && ((navigator.deviceMemory || 8) <= 4 || (navigator.hardwareConcurrency || 8) <= 4)) stage.setQuality(1);
+const ads = createAds(app, (n, place) => log('event', n, place));
 let life = null, C, crit = nil, ship = nil, sea = nil, giant = nil, gull = nil, hands = nil, fx = nil, lens = nil, sound = nil, ui = nil, cinema = nil, input, screen = 'boot', level = 0, acc = 0, last = 0, res = null, ftue = null;
 canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); keep(); }); canvas.addEventListener('webglcontextrestored', () => location.reload());
 
@@ -45,7 +47,7 @@ async function boot() {
   if (real(hands) && hands.root) { stage.handScene.add(hands.root); stage.hands = true; stage.recoil = hands.recoil && hands.recoil.pos ? hands.recoil : null; const h = handLights; stage.handScene.add(h.sun, h.sun.target, h.hemi, h.lamp, h.lamp.target); }
   stage.setLens(real(lens) ? lens : null);
   if (real(crit)) crit.setBins(BINS.map((b, k) => { const s = real(ship) && ship.bins && ship.bins[k]; const box = s && s.water && s.water.isBox3 ? s.water : new THREE.Box3(new V(b.at[0] - (b.dir[0] ? b.d : b.w) / 2 + .1, .3, b.at[1] - (b.dir[0] ? b.w : b.d) / 2 + .1), new V(b.at[0] + (b.dir[0] ? b.d : b.w) / 2 - .1, 1.28, b.at[1] + (b.dir[0] ? b.w : b.d) / 2 - .1)); return { box, level: 1, kind: b.kind }; }));
-  input = createInput(canvas, stage, { hit: (x, y) => screen === 'play' && real(ui) ? ui.hit(x, y) : null, tap, look, action, stickAt: (x, y, dx, dy) => x === null || x === undefined ? ui.stick(null) : ui.stick(x, y, dx, dy), slot: n => cb.onSlot(n), pause: () => screen === 'play' && cb.onPause(true), any: () => { sound.unlock(); if (screen === 'cinema' || screen === 'outro') ui.skipTap && ui.skipTap(); if (screen === 'title' && !real(ui)) cb.onStart(); }, wheel: d => { if (C.held.length > 1) C.select(d > 0 ? 0 : C.held.length - 2); }, friction: sp => aim.near && sp < .6 ? 1 - PLAY.AIM_FRICTION * .6 : 1, sens: () => save.sens || 1, lefty: () => save.lefty });
+  input = createInput(canvas, stage, { hit: (x, y) => screen === 'play' && real(ui) ? ui.hit(x, y) : null, tap, look, action, stickAt: (x, y, dx, dy) => x === null || x === undefined ? ui.stick(null) : ui.stick(x, y, dx, dy), slot: n => cb.onSlot(n), bin: k => { if (screen === 'play' && !pour) { sound.play('button', { v: .6 }); useBin(k); } }, next: () => say('Наполни бак — получишь ещё место', 2.6), rv: () => adSlot(), pause: () => screen === 'play' && cb.onPause(true), any: () => { sound.unlock(); if (screen === 'cinema' || screen === 'outro') ui.skipTap && ui.skipTap(); if (screen === 'title' && !real(ui)) cb.onStart(); }, wheel: d => { if (C.held.length > 1) C.select(d > 0 ? 0 : C.held.length - 2); }, friction: sp => aim.near && sp < .6 ? 1 - PLAY.AIM_FRICTION * .6 : 1, sens: () => save.sens || 1, lefty: () => save.lefty });
   stage.onResize = (w, h) => { input.release(); ui.resize(w, h); }; for (const n of ['pointerup', 'touchend', 'click', 'keydown']) addEventListener(n, () => sound.unlock(), { capture: true, passive: true }); ui.resize(stage.W, stage.H); sound.setMuted(save.muted);
   addEventListener('resize', () => stage.resize()); addEventListener('orientationchange', () => setTimeout(() => stage.resize(), 140)); setInterval(() => { stage.resize(); keep(); }, 5000);
   document.addEventListener('visibilitychange', () => { if (document.hidden) { keep(); if (screen === 'play') go('pause'); } }); addEventListener('pagehide', keep);
@@ -57,7 +59,7 @@ async function boot() {
   $('load').remove(); try { sessionStorage.removeItem(RT); } catch {}
   if (m) go({ play: 'play', level: 'play', intro: 'cinema', cinema: 'cinema', outro: 'outro' }[m[1]]); else if (HASH && HASH !== 'unlock') go(HASH); else go('title'); requestAnimationFrame(frame); setInterval(() => { if (performance.now() - last > 200) tick(performance.now()); }, 100);
 }
-const api = { get core() { return C; }, get level() { return level; }, DT, ST, buzz, caps, step: () => C.step(), playPose: () => pose(0, true), log, prepare: () => prepare(), ts: 1, rate: 1, haulDone() { liveHaul = null; }, slots: () => slots(), jump: (i, s) => once(async () => { await load(i, true); progress(); if (s === 'play') prepare(); go(s); }) };
+const api = { get core() { return C; }, get level() { return level; }, DT, ST, buzz, caps, step: () => C.step(), playPose: () => pose(0, true), log, prepare: () => prepare(), ts: 1, rate: 1, haulDone() { liveHaul = null; }, slots: () => slots(), ads, jump: (i, s) => once(async () => { await load(i, true); progress(); if (s === 'play') prepare(); go(s); }) };
 const handLights = { sun: new THREE.DirectionalLight('#ffd9a8', 2), hemi: new THREE.HemisphereLight('#a9c6d6', '#5a4030', .8), lamp: new THREE.DirectionalLight('#ffcf98', 1.5) };
 
 /* первая отрисовка всего, что появится позже, — под экраном загрузки */
@@ -65,12 +67,12 @@ function warm() { fx.warm(); crit.warm(scene, cam); pose(.016, true); look3(.016
 
 /* ───────── рейс ───────── */
 const keyOf = i => LEVELS[i].id; let loading = false, baked = {};
-function keep() { if (!C || C.won || !C.landed || screen === 'cinema' || !(C.done || C.held.length) || !Number.isFinite(C.me.x + C.me.z + C.me.yaw + cam.position.x)) return; save.runs[keyOf(level)] = C.save(); store(); }
+function keep() { if (!C || C.won || !C.landed || screen === 'cinema' || !(C.done || C.held.length || C.rv) || !Number.isFinite(C.me.x + C.me.z + C.me.yaw + cam.position.x)) return; save.runs[keyOf(level)] = C.save(); store(); }
 async function load(i, anew) {
   level = i; const L = LEVELS[i]; if (anew) { delete save.runs[keyOf(i)]; store(); } tasks.length = 0; grabQ.length = 0; reserved.clear(); pour = null; liveHaul = null;
-  C = createCore(L, { saved: save.runs[keyOf(i)], giant: !!L.giant }); C.baked = baked[L.id] || null; C.me.x = C.restored ? C.me.x : 0; if (real(giant) && giant.reset) giant.reset(); if (real(cinema) && cinema.clean) cinema.clean(); caps(); crit.bind(C); try { const w = sea.setWeather(L.weather); if (w && w.then) await w; } catch (e) { console.warn('небо не загрузилось, оставляю прежнее: ' + e); } if (real(sea) && sea.env) scene.environment = sea.env; sea.calm(C.calm); fx.setLight && real(fx) && fx.setLight(sea.light || { weather: L.weather });
+  C = createCore(L, { saved: save.runs[keyOf(i)], giant: !!L.giant }); C.baked = baked[L.id] || null; ftue = save.taught ? null : { step: 'take', n: 0, t: 0 }; C.me.x = C.restored ? C.me.x : 0; if (real(giant) && giant.reset) giant.reset(); if (real(cinema) && cinema.clean) cinema.clean(); caps(); crit.bind(C); try { const w = sea.setWeather(L.weather); if (w && w.then) await w; } catch (e) { console.warn('небо не загрузилось, оставляю прежнее: ' + e); } if (real(sea) && sea.env) scene.environment = sea.env; sea.calm(C.calm); fx.setLight && real(fx) && fx.setLight(sea.light || { weather: L.weather });
   C.bins.forEach((b, k) => { const s = sb(k); s.setOpen(b.open); if (b.open) s.setSign(b.sp.map(x => SPECIES[x].id)); s.flash(b.full ? 'full' : null); s.setLevel(b.need ? b.got / b.need : 0); });
-  if (giant.root && real(giant)) giant.root.visible = !!L.giant; hands.hold(null); ui.setLevel({ index: i, name: L.name, total: C.n }); ui.setCount(C.done, C.n); slots(); acc = 0; if (C.restored) handNow(); ftue = save.taught ? null : { step: 'take', n: 0, t: 0 };
+  if (giant.root && real(giant)) giant.root.visible = !!L.giant; hands.hold(null); ui.setLevel({ index: i, name: L.name, total: C.n }); ui.setCount(C.done, C.n); slots(); acc = 0; if (C.restored) handNow();
 }
 /* палуба готова к игре без заставки */
 function prepare() { if (!C.landed) { C.dropNow(0); C.motion.wave = 0; } }
@@ -82,10 +84,15 @@ function go(s) {
   const from = screen; screen = s; api.ts = 1; log('screen', s, 'level ' + (level + 1)); if (input) { input.on = s === 'play'; input.release(); } ui.hand({ mode: null }); grade.fade = 0;
   if (s === 'title') { ui.screen('title'); ui.hud(0); sound.music('title'); if (real(cinema)) cinema.title(); else { prepare(); } }
   else if (s === 'cinema') { ui.screen('cinema'); ui.hud(0); (real(cinema) ? cinema.intro(level) : Promise.resolve(prepare())).then(() => { if (screen === 'cinema') { save.seen[level] = 1; store(); go('play'); } }); }
-  else if (s === 'play') { prepare(); ui.screen('play'); sound.music((hot = C.calm > .8) ? 'play_hot' : 'play'); ui.hud(1); if (real(cinema) && from !== 'pause' && from !== 'cinema') cinema.stop && cinema.stop(); slots(); last = performance.now(); }
+  else if (s === 'play') { prepare(); ui.screen('play'); sound.music((hot = C.calm > .8) ? 'play_hot' : 'play'); ui.hud(1); if (real(cinema) && from !== 'pause' && from !== 'ad' && from !== 'cinema') cinema.stop && cinema.stop(); slots(); last = performance.now(); }
   else if (s === 'outro') { ui.hud(0); ui.screen('cinema'); (real(cinema) ? cinema.outro(level) : new Promise(r => setTimeout(r, 1200))).then(() => { if (screen === 'outro') go('result'); }); }
   else if (s === 'result') { ui.screen('result'); ui.result(res || { index: level, name: C.L.name, total: C.n, time: C.time, trips: C.trips, last: level === LEVELS.length - 1 }); }
   else ui.screen(s); sound.duck(s === 'pause' || s === 'levels' ? 1 : 0);
+}
+/* место за рекламу: рейс замирает целиком, звук игры молчит; досмотрел — место в руках до конца рейса */
+async function adSlot() {
+  if (screen !== 'play' || ads.busy || !C.rvLeft()) return; sound.play('button', { v: .6 }); keep(); const c = C; go('ad'); sound.setMuted(true); const r = await ads.show('slot'); sound.setMuted(save.muted); if (screen !== 'ad') return; go('play'); if (c !== C) return;
+  if (r === 'ok' && C.addRv()) { slots(); ui.slotFx(C.slots() - 1, 'new'); sound.play('slot_new'); buzz([20, 50, 30]); say('Ещё место в руках — до конца рейса', 2.6); keep(); } else if (r === 'none') say('Реклама не загрузилась — попробуй позже', 2.6); else say('Досмотри ролик — место откроется', 2.4);
 }
 const once = async f => { if (loading) return; loading = true; try { await f(); } finally { loading = false; } };   // пока рейс грузится, второй тап ничего не перемешает
 const start = i => once(async () => { await load(i); progress(); go(C.restored ? 'play' : 'cinema'); });
@@ -105,9 +112,9 @@ const grabQ = [], reserved = new Set(); let grabAt = 0, pour = null, holdT = 0, 
 const room = () => C.slots() - C.held.length - reserved.size, W3 = new V(), RO = new V(), RD = new V();
 const idOf = i => SPECIES[C.sp[i]].id, wOf = i => SPECIES[C.sp[i]].w;
 function want(i, quiet) { if (reserved.has(i) || C.st[i] !== ST.DECK) return false; if (room() <= 0) { if (!quiet) deny(); return false; } if (C.tdist(i) <= PLAY.REACH) { reserved.add(i); grabQ.push(i); if (C.me.goal && C.me.goal.kind === 'take') C.me.goal = null; return true; } C.go({ kind: 'take', i }); return true; }
-function deny() { if (clock < denyT) return; denyT = clock + .5; hands.deny(); sound.play('slots_full', { v: .7 }); ui.slotFx(-1, 'full'); buzz([10, 30, 10]); }
+function deny() { if (clock < denyT) return; denyT = clock + .5; hands.deny(); sound.play('slots_full', { v: .7 }); ui.slotFx(-1, 'full'); buzz([10, 30, 10]); if (fullTip-- > 0) say(`Руки полны — жми «${ui.word('carry', BINS[C.binOf(C.sp[C.active0()])].kind)}»${!ftue && ads.ready() && C.rvLeft() ? ' или открой место за рекламу' : ''}`, 2.8); }
 function grabs() {
-  if (!grabQ.length || clock < grabAt || pour) return; const i = grabQ.shift(); if (C.st[i] !== ST.DECK) { reserved.delete(i); return; } const [x, y, z] = C.pos(i), w = wOf(i); grabAt = clock + (w === 2 ? .34 : .22); hands.reach(W3.set(x, y, z), w, idOf(i)); crit.touch && real(crit) && crit.touch(i);
+  if (!grabQ.length || clock < grabAt || pour) return; const i = grabQ.shift(); if (C.st[i] !== ST.DECK) { reserved.delete(i); return; } const [x, y, z] = C.pos(i), w = wOf(i); grabAt = clock + PLAY.T_GRAB + (w === 2 ? .16 : .04); hands.reach(W3.set(x, y, z), w, idOf(i), C.p.subarray(i * 9, i * 9 + 9), real(crit) ? crit.upAt(i) : null); crit.touch && real(crit) && crit.touch(i);
   later(PLAY.T_GRAB, () => { reserved.delete(i); if (C.take(i) <= 0) return; hands.hold(idOf(i), w, C.p.subarray(i * 9, i * 9 + 9)); });
 }
 function handNow() { const i = C.active0(); if (i < 0) hands.hold(null); else hands.hold(idOf(i), wOf(i)); }
@@ -137,14 +144,17 @@ const aim = { near: false, mode: null, i: -1, k: -1, t: 0 };
 /* ответ прицела приходит с опозданием: после резкого поворота он про старое место — такой не берём */
 const PA = {}; function underAim(i) { const o = i * 9, H = stage.H, f = H * .5 / Math.tan(cam.fov * Math.PI / 360); let m = 1e9; for (let k = 0; k < 3; k++) { project(C.p[o + k * 3], C.p[o + k * 3 + 1], C.p[o + k * 3 + 2], PA); if (PA.back) continue; const d = Math.max(.4, C.dist(C.p[o + k * 3], C.p[o + k * 3 + 2])); m = Math.min(m, Math.hypot(PA.x - stage.W / 2, PA.y - H / 2) - SPECIES[C.sp[i]].len * .30 * f / d); } return m < 34; }
 function aiming(dt) {
-  const live = real(crit) && crit.aimAt ? crit.aimAt(stage.W / 2, stage.H * .5, 30, cam, stage.W, stage.H) : null; aim.t -= dt; if (aim.t > 0) return; aim.t = .05; const r = rayAt(stage.W / 2, stage.H * .5), h = (live && live.i >= 0 && C.st[live.i] === ST.DECK && underAim(live.i) ? live : null) || pick(r, pressed ? 95 : 34, 12), [k, kd] = binAt(r, .15); let mode = null, i = -1, ok = true, bk = k;
+  const live = real(crit) && crit.aimAt ? crit.aimAt(stage.W / 2, stage.H * .5, 30, cam, stage.W, stage.H) : null; aim.t -= dt; if (aim.t > 0) return; aim.t = .05; const r = rayAt(stage.W / 2, stage.H * .5), h = (live && live.i >= 0 && C.st[live.i] === ST.DECK && underAim(live.i) ? live : null) || pick(r, pressed ? 95 : 34, 12), [k, kd] = binAt(r, .15); let mode = null, i = -1, bk = k;
   const fitK = C.held.length ? k >= 0 && C.fits(k) >= 0 ? k : -1 : -1, bd = k >= 0 ? C.bdist(C.bins[k]) : 99, near = h && C.tdist(h.i) <= PLAY.REACH;
-  if (fitK >= 0 && !(near && h.dist < kd && room() > 0)) { mode = 'throw'; ok = bd <= PLAY.THROW; } else if (h && room() > 0) { mode = near ? 'take' : 'walk'; i = h.i; } else if (k >= 0 && C.held.length) { mode = 'throw'; ok = false; } else if (h) { mode = 'take'; i = h.i; ok = false; }
-  aim.mode = mode; aim.i = i; aim.k = bk; aim.ok = ok; aim.near = mode === 'take' && ok; const a = C.active0(); ui.setAction({ mode, id: mode === 'throw' ? idOf(C.held[Math.max(0, C.fits(k) >= 0 ? C.fits(k) : a >= 0 ? C.held.length - 1 : 0)]) : i >= 0 ? idOf(i) : null, ok }); ui.setAim(mode === 'throw' ? ok ? 'ok' : 'no' : mode === 'take' ? ok ? 'near' : 'no' : mode === 'walk' ? 'far' : null);
-  if (tapped && (tapped.t -= .05) > 0 && C.st[tapped.i] === ST.DECK) crit.outline(tapped.i, '#ffe2a0'); else { tapped = null; crit.outline(i >= 0 && mode === 'take' ? i : -1, ok ? '#fff3d6' : '#ff6a4d'); }
+  /* запрета нет ни в одном случае: полны руки или бак чужой — ведём к своему, под прицелом пусто — к ближайшей твари */
+  const act0 = C.active0(), home = act0 >= 0 ? C.binOf(C.sp[act0]) : -1, full = room() <= 0 || !!(ftue && ftue.step === 'throw' && home >= 0); if (fitK >= 0 && !(near && h.dist < kd && !full)) mode = bd <= PLAY.THROW ? 'throw' : 'carry'; else if (h && !full) { mode = near ? 'take' : 'walk'; i = h.i; } else if (!full && (i = closest(home)) >= 0) mode = C.tdist(i) <= PLAY.REACH ? 'take' : 'walk'; else if (home >= 0) { mode = 'carry'; bk = home; }
+  aim.mode = mode; aim.i = i; aim.k = bk; aim.near = mode === 'take'; ui.setAction({ mode, id: mode === 'throw' || mode === 'carry' ? idOf(C.held[Math.max(0, C.fits(bk) >= 0 ? C.fits(bk) : C.held.length - 1)]) : i >= 0 ? idOf(i) : null, full, kind: mode === 'throw' || mode === 'carry' ? BINS[bk].kind : '' }); ui.setAim(mode === 'throw' ? 'ok' : mode === 'take' ? 'near' : 'far');
+  if (tapped && (tapped.t -= .05) > 0 && C.st[tapped.i] === ST.DECK) crit.outline(tapped.i, '#ffe2a0'); else { tapped = null; crit.outline(i >= 0 && mode === 'take' ? i : -1, '#fff3d6'); }
 }
+/* под прицелом пусто: кого предложить. С пустыми руками — просто ближайшего; с занятыми — только тех, кто рядом, и сперва в тот же бак. Никого рядом — пора нести */
+function closest(home) { let b = -1, bd = 1e9; for (let i = 0; i < C.n; i++) if (C.st[i] === ST.DECK && !reserved.has(i)) { let d = C.tdist(i); if (home >= 0) { const same = C.binOf(C.sp[i]) === home; if (d > (same ? 5 : 3)) continue; if (same) d -= 2.5; } if (d < bd) { bd = d; b = i; } } return b; }
 function action(down) { pressed = down; ui.press(down); holdT = 0; if (down && screen === 'play') act(false); }
-function act(rep) { if (busy() || pour) return; if (rep) { aim.t = 0; aiming(0); } if (aim.mode === 'take' && aim.i >= 0) want(aim.i, rep); else if (aim.mode === 'throw' && aim.k >= 0) { if (!rep) useBin(aim.k); else if (aim.ok) throwTo(aim.k); } else if (aim.mode === 'walk' && !C.me.goal && !grabQ.length) want(aim.i, rep); }
+function act(rep) { if (busy() || pour) return; if (rep) { aim.t = 0; aiming(0); } if (aim.mode === 'take' && aim.i >= 0) want(aim.i, rep); else if (aim.mode === 'throw' && aim.k >= 0) { if (!rep) useBin(aim.k); else throwTo(aim.k); } else if (aim.mode === 'carry') { if (!rep && !grabQ.length) useBin(aim.k); } else if (aim.mode === 'walk' && !C.me.goal && !grabQ.length) want(aim.i, rep); }
 function look(dx, dy) { if (screen !== 'play') return; const m = C.me, k = .0052; m.yaw = ang(m.yaw - dx * k); m.pitch = clamp(m.pitch - dy * k * .92, -1.35, .8); m.look = 1.1; }
 
 /* когда герой идёт сам, взгляд идёт с ним; палец всегда главнее */
@@ -157,16 +167,25 @@ function follow(dt) {
 
 /* ───────── отклик на события ядра ───────── */
 const pan = (x, z) => clamp(Math.sin(ang(Math.atan2(-(x - C.me.x), -(z - C.me.z)) - C.me.yaw)) * -.7, -.7, .7), vol = (x, z) => 1 / (1 + C.dist(x, z) * .16), SCALE = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24, 26, 28]; let hot = false, run = { k: -1, n: 0, t: 0 }, foot = 0, flops = 0;
-function slots() { ui.setSlots(C.held.map(i => ({ id: idOf(i) })), C.slots(), C.held.length - 1); }
+function slots() { ui.setSlots(C.held.map(i => ({ id: idOf(i) })), C.slots(), C.held.length - 1); ui.setRv(ftue || !ads.ready() ? 0 : C.rvLeft()); nextSlot(); }   // пока идёт обучение, рекламы нет
+/* чей бак закроется следующим: ближе всех к полному */
+function nextSlot() { let b = null, m = -1; if (C.moreByBin()) for (const q of C.bins) if (q.open && !q.full && q.need) { const v = q.got / q.need; if (v > m) { m = v; b = q; } } ui.setNext(b ? { id: SPECIES[b.sp[0]].id, k: m } : null); ui.setNets(C.netAt.map(v => v / C.n), C.done / C.n); }
+/* подсказка словами: одна строка под счётчиком. say — на время, coach — пока идёт обучение */
+let fullTip = 3, slotTip = 1, sayT = 0, sayS = ''; const say = (t, sec = 2.4) => { sayS = t; sayT = sec; };
+function coach(dt) {
+  if (sayT > 0) { sayT -= dt; ui.setTip(sayS); return; } if (ftue) { ui.setTip(ftue.step === 'take' ? 'Жми на морских — возьмёшь в руки' : C.me.goal || pour ? 'Неси в бак с такой же картинкой' : 'Жми «К баку» — отнесёшь к своей картинке'); return; }
+  const v = C.input.x || C.input.y; if (!save.moved && v && (walkT += dt) > 1.2) { save.moved = 1; store(); } ui.setGhost(!save.moved && !v && stage.touch); ui.setTip(!save.moved && stage.touch ? save.lefty ? 'Правый палец — ходить, левый — смотреть' : 'Левый палец — ходить, правый — смотреть' : '');
+}
+let walkT = 0;
 function events() {
   for (const e of C.ev) switch (e.k) {
     case 'take': { const s = SPECIES[e.sp]; sound.play('grab', { kind: s.feel, v: .9, pan: pan(e.x, e.z) }); if (s.feel === 'octo' && Math.random() < .5) later(.18, () => sound.play('pop', { v: .5 })); fx.slap(W3.set(e.x, e.y, e.z), null, .25 + s.w * .15); juice(e.i, s, e.x, e.y, e.z); buzz(s.w === 2 ? 18 : 8); if (s.w === 2) stage.kick(.5); slots(); ui.slotFx(C.held.length - 1, 'in'); if (ftue && ftue.step === 'take') ftue.n++; break; }
     case 'full': sound.play('slots_full', { v: .35 }); break;
     case 'nospace': deny(); break;
     case 'throw': sound.play('throw', { v: .5 + (wOf(e.i) * .2) }); break;
-    case 'drop1': { const s = SPECIES[e.sp], b = sb(e.bin); run.n = run.k === e.bin && clock - run.t < 2.2 ? run.n + 1 : 0; run.k = e.bin; run.t = clock; const w = .46 + s.w * .32; W3.set(e.x, e.y, e.z); if (BINS[e.bin].kind === 'junk') sound.play('slap', { kind: s.feel, v: .8, pan: pan(e.x, e.z) }); else sound.play('splash', { kind: s.feel, pitch: SCALE[Math.min(12, run.n)], v: .75 + s.w * .12, pan: pan(e.x, e.z) }); if (BINS[e.bin].kind !== 'junk') { fx.splash(W3, w, {}); b.splash(e.x, e.z, w); } b.setLevel(e.got / Math.max(1, e.need)); b.flash('ok'); buzz(6); ui.setCount(C.done, C.n); sea.calm(C.calm); if (hot !== C.calm > .8) sound.music((hot = !hot) ? 'play_hot' : 'play'); if (ftue && ftue.step === 'throw' && !C.held.length) { save.taught = 1; ftue = null; store(); ui.hand({ mode: null }); } break; }
+    case 'drop1': { const s = SPECIES[e.sp], b = sb(e.bin); run.n = run.k === e.bin && clock - run.t < 2.2 ? run.n + 1 : 0; run.k = e.bin; run.t = clock; const w = .46 + s.w * .32; W3.set(e.x, e.y, e.z); if (BINS[e.bin].kind === 'junk') sound.play('slap', { kind: s.feel, v: .8, pan: pan(e.x, e.z) }); else sound.play('splash', { kind: s.feel, pitch: SCALE[Math.min(12, run.n)], v: .75 + s.w * .12, pan: pan(e.x, e.z) }); if (BINS[e.bin].kind !== 'junk') { fx.splash(W3, w, {}); b.splash(e.x, e.z, w); } b.setLevel(e.got / Math.max(1, e.need)); nextSlot(); b.flash('ok'); buzz(6); ui.setCount(C.done, C.n); sea.calm(C.calm); if (hot !== C.calm > .8) sound.music((hot = !hot) ? 'play_hot' : 'play'); if (ftue && ftue.step === 'throw' && !C.held.length) { save.taught = 1; ftue = null; store(); slots(); ui.hand({ mode: null }); } break; }
     case 'wrong': sound.play('wrong', { pan: pan(e.x, e.z) }); sb(e.bin).flash('no'); fx.splash(W3.set(e.x, e.y, e.z), .2, {}); buzz([12, 40, 12]); handNow(); break;
-    case 'binfull': sb(e.bin).flash('full'); sound.play('bin_full'); fx.stars(W3.set(BINS[e.bin].at[0], 1.6, BINS[e.bin].at[1]), '#ffd27a', 26); ui.binFull(e.bin, C.bins[e.bin].sp.map(x => SPECIES[x].id)); later(.7, () => { slots(); ui.slotFx(C.slots() - 1, 'new'); sound.play('slot_new'); }); buzz([20, 50, 30]); log('event', 'binfull', e.bin); keep(); break;
+    case 'binfull': sb(e.bin).flash('full'); sound.play('bin_full'); fx.stars(W3.set(BINS[e.bin].at[0], 1.6, BINS[e.bin].at[1]), '#ffd27a', 26); ui.binFull(e.bin, C.bins[e.bin].sp.map(x => SPECIES[x].id), e.plus); if (e.plus) later(.7, () => { slots(); ui.slotFx(C.slots() - 1, 'new'); sound.play('slot_new'); if (slotTip-- > 0) say('Полный бак — ещё место в руках', 3); }); buzz([20, 50, 30]); log('event', 'binfull', e.bin); keep(); break;
     case 'slap': if (e.v > 3) { sound.play('slap', { kind: SPECIES[C.sp[e.i]].feel, v: clamp(e.v / 9, .15, .9) * vol(e.x, e.z), pan: pan(e.x, e.z) }); fx.slap(W3.set(e.x, .02, e.z), null, clamp(e.v / 10, .2, 1)); } break;
     case 'flop': if (flops > 0) break; flops = .16; sound.play('flop', { kind: SPECIES[C.sp[e.i]].feel, v: .28 / (1 + e.d), pan: pan(e.x, e.z) }); break;
     case 'warn': sound.play('horn', { v: .8 }); sea.board(e.side, e.power); log('event', 'wave', e.side); break;
@@ -195,11 +214,11 @@ function win() { C.winHandled = true; res = { index: level, name: C.L.name, tota
 function project(x, y, z, o = {}) { W3.set(x, y, z).project(cam); const back = W3.z > 1; o.x = (W3.x * .5 + .5) * stage.W; o.y = (.5 - W3.y * .5) * stage.H; o.on = !back && o.x > 0 && o.x < stage.W && o.y > 0 && o.y < stage.H; o.back = back; return o; }
 const PO = {}; let teach = -1; function tutor(dt) {
   if (!ftue) return; const f = ftue; f.t += dt; if (f.step === 'take') { if (f.n >= 3) { f.step = 'throw'; f.t = 0; teach = -1; return; } if (f.t < .8) return; if (teach < 0 || C.st[teach] !== ST.DECK || reserved.has(teach) || C.tdist(teach) > 5) { teach = nearest(); f.lost = 0; } if (teach >= 0) { const [x, y, z] = C.pos(teach); project(x, y + .1, z, PO); if (PO.on && !grabQ.length) ui.hand({ mode: 'tap', x: PO.x, y: PO.y }); else ui.hand({ mode: null }); } }
-  else { const a = C.active0(); if (a < 0) { ui.hand({ mode: null }); return; } const k = C.binOf(C.sp[a]), b = BINS[k]; project(b.at[0] + b.dir[0] * .6, 1.1, b.at[1] + b.dir[1] * .5, PO); if (PO.on && PO.x > 40 && PO.x < stage.W - 40) ui.hand({ mode: 'tap', x: PO.x, y: PO.y }); else { const dir = ang(Math.atan2(-(b.at[0] - C.me.x), -(b.at[1] - C.me.z)) - C.me.yaw) > 0 ? 1 : -1; ui.hand({ mode: 'drag', x: stage.W * .5, y: stage.H * .55, x2: stage.W * (.5 + dir * .22), y2: stage.H * .55 }); } }
+  else { const a = C.active0(); if (a < 0) { ui.hand({ mode: null }); return; } const k = C.binOf(C.sp[a]), b = BINS[k]; project(b.at[0] + b.dir[0] * .6, 1.1, b.at[1] + b.dir[1] * .5, PO); if (PO.on && PO.x > 40 && PO.x < stage.W - 40) ui.hand({ mode: 'tap', x: PO.x, y: PO.y }); else { const [x, y] = ui.actAt(); ui.hand({ mode: 'tap', x, y }); } }
 }
-function nearest() { let b = -1, bd = 1e9; for (let i = 0; i < C.n; i++) if (C.st[i] === ST.DECK && wOf(i) < 2) { const [x, y, z] = C.pos(i); project(x, y, z, PO); if (!PO.on || PO.x < stage.W * .25 || PO.x > stage.W * .75 || PO.y > stage.H * .8) continue; const d = C.tdist(i) - y * 1.2 - (SPECIES[C.sp[i]].feel === 'octo' ? .8 : 0); if (d < bd) { bd = d; b = i; } } return b; }
+function nearest() { let b = -1, bd = 1e9; for (let i = 0; i < C.n; i++) if (C.st[i] === ST.DECK && wOf(i) < 2) { const [x, y, z] = C.pos(i); project(x, y, z, PO); if (!PO.on || PO.x < stage.W * .25 || PO.x > stage.W * .75 || PO.y > stage.H * .66) continue; const d = C.tdist(i) - y * 1.2 - (SPECIES[C.sp[i]].feel === 'octo' ? .8 : 0); if (d < bd) { bd = d; b = i; } } return b; }
 const ptrs = []; function pointers() {
-  ptrs.length = 0; if (screen === 'play' && C.held.length) { const seen = new Set(); for (let u = C.held.length - 1; u >= 0 && ptrs.length < 2; u--) { const i = C.held[u], k = C.binOf(C.sp[i]); if (k < 0 || seen.has(k)) continue; seen.add(k); const b = BINS[k]; project(b.at[0], 1.9, b.at[1], PO); if (PO.on && PO.x > 30 && PO.x < stage.W - 30) continue; const a = ang(Math.atan2(-(b.at[0] - C.me.x), -(b.at[1] - C.me.z)) - C.me.yaw); ptrs.push({ x: a > 0 ? 26 : stage.W - 26, y: clamp(stage.H * .42 + ptrs.length * 58, 60, stage.H - 120), angle: a > 0 ? Math.PI : 0, ids: C.bins[k].sp.map(s => SPECIES[s].id), id: idOf(i), k, on: true }); } } ui.pointers(ptrs);
+  ptrs.length = 0; if (screen === 'play' && C.held.length) { const seen = new Set(); for (let u = C.held.length - 1; u >= 0 && ptrs.length < 1; u--) { const i = C.held[u], k = C.binOf(C.sp[i]); if (k < 0 || seen.has(k)) continue; seen.add(k); const b = BINS[k]; project(b.at[0], 1.9, b.at[1], PO); if (PO.on && PO.x > 30 && PO.x < stage.W - 30) continue; const a = ang(Math.atan2(-(b.at[0] - C.me.x), -(b.at[1] - C.me.z)) - C.me.yaw); ptrs.push({ x: a > 0 ? 26 : stage.W - 26, y: clamp(stage.H * .44, 60, stage.H - 120), angle: a > 0 ? Math.PI : 0, ids: C.bins[k].sp.map(s => SPECIES[s].id), id: idOf(i), k, on: true }); } } ui.pointers(ptrs);
   const a = C.active0(), want = a >= 0 && screen === 'play' ? C.binOf(C.sp[a]) : -1; if (want !== aimBin) { if (aimBin >= 0 && !C.bins[aimBin].full) sb(aimBin).flash(null); aimBin = want; if (want >= 0) sb(want).flash('aim'); }
 }
 let aimBin = -1;
@@ -226,10 +245,10 @@ function update(dt) {
   if (play && liveHaul && liveHaul.update) liveHaul.update(dt);
   if (play) events(); else if (film && real(cinema)) { cinema.events ? cinema.events(C.ev) : events(); C.ev.length = 0; } else C.ev.length = 0;
   if (film && real(cinema)) cinema.update(dt); else pose(dt, true);
-  look3(film ? dt * api.ts : dt); if (play) { wetHand(dt); aiming(dt); pointers(); tutor(dt); } if (play || (film && !(real(cinema) && cinema.mix))) sounds(dt); sound.update(dt);
+  look3(film ? dt * api.ts : dt); if (play) { wetHand(dt); aiming(dt); pointers(); tutor(dt); coach(dt); } if (play || (film && !(real(cinema) && cinema.mix))) sounds(dt); sound.update(dt);
 }
 function tick(now) {
-  const dt = clamp((now - last) / 1000 || 0, 0, .05); last = now; if (!(dt > 0)) return; if (screen === 'pause' || screen === 'levels') { if (drawn < 2) { stage.render(dt); drawn++; } return; } drawn = 0; if (dev) dev.tick(dt); if (!api.rate && screen === 'play') { stage.R.info.reset(); pose(0, true); crit.update(1e-4, cam, C.motion); } else for (let i = 0, n = Math.max(1, api.rate); i < n; i++) update(dt * Math.min(1, api.rate || 1)); stage.render(dt);
+  const dt = clamp((now - last) / 1000 || 0, 0, .05); last = now; if (!(dt > 0)) return; if (screen === 'pause' || screen === 'levels' || screen === 'ad') { if (drawn < 2) { stage.render(dt); drawn++; } return; } drawn = 0; if (dev) dev.tick(dt); if (!api.rate && screen === 'play') { stage.R.info.reset(); pose(0, true); crit.update(1e-4, cam, C.motion); } else for (let i = 0, n = Math.max(1, api.rate); i < n; i++) update(dt * Math.min(1, api.rate || 1)); stage.render(dt);
   if (screen === 'play' && !document.hidden && !api.lockQ && api.rate === 1) { slow += dt; frames++; if (slow > 2.5) { const ms = slow / frames * 1000; if (ms > 23 && stage.q > 0 && ++qT > 1) { stage.setQuality(stage.q - 1); save.q = stage.q; save.qAt = Date.now(); store(); qT = 0; log('event', 'quality', stage.q); } else if (ms <= 23) qT = 0; slow = frames = 0; } }
 }
 let drawn = 0; function frame(now) { requestAnimationFrame(frame); if (!manual) tick(performance.now()); } let manual = false;

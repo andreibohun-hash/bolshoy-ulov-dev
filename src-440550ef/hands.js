@@ -100,7 +100,7 @@ const HOLD = {
   angler: { t: 'back', L: .32, g: -.26, A: [-.35, .55, .70], N: [.35, .75, .45] },
   boot: { t: 'fist', L: .32, g: .22, A: [-.10, .98, .10], N: [.9, .1, .2] },
   bottle: { t: 'fist', L: .30, g: .28, A: [-.16, .94, .20], N: [.9, .2, 0] },
-  tuna: { t: 'hug', L: .72 }, ray: { t: 'hug', L: .60, N: [0, .70, .70] }, hammer: { t: 'hug', L: .92 }, sword: { t: 'hug', L: 1.0 },
+  tuna: { t: 'hug', L: .72 }, ray: { t: 'hug', L: .60, N: [0, .70, .70] }, hammer: { t: 'hug', L: .92 }, sword: { t: 'hug', L: 1.0, s: .15 },
   turtle: { t: 'hug', L: .46, A: [-.30, .18, .93], N: [0, .92, -.35], s: 0, wide: .15 }, tire: { t: 'hug', L: .40, A: [-1, 0, 0], N: [0, .55, .83], s: .40 },
 };
 
@@ -166,7 +166,7 @@ class Wrap {
     this.mesh.visible = k > .01; if (!this.mesh.visible) return; const { N, M, pos, nor } = this, p = [], e = smooth(k);
     for (let i = 0; i < N; i++) {
       const s = i / (N - 1), z = this.z0 + this.dz * s, a = this.phase - s * this.turns * TAU * lerp(.35, 1, e), tip = smooth((s - .80) / .20), root = 1 - smooth(s / .16);
-      const R = cuffR(z) + this.r0 * (1 - .5 * s) * .45 - sq * .0022 + (1 - e) * .10 * s + tip * (.020 + .008 * Math.sin(t * 5 + this.phase)) - root * .004;
+      const R = cuffR(z) + this.r0 * (1 - .5 * s) * .45 - sq * .0022 + (1 - e) * .045 * s + tip * (.020 + .008 * Math.sin(t * 5 + this.phase)) - root * .004;
       p.push(V(Math.sin(a) * R, Math.cos(a) * R * .88 - .002, z + tip * .012 * Math.sin(t * 3.1 + this.phase) - root * .03));
     }
     const T = V(), O = V(), S = V();
@@ -314,7 +314,7 @@ class Hand {
     const S = _d.fromArray(SHOULDER), back = _a.set(0, 0, 1).applyQuaternion(q), to = _b.copy(S).sub(W), D = to.length(); to.multiplyScalar(1 / D);
     const cosA = clamp(back.dot(to), -1, 1), ang = Math.acos(cosA), lim = .62; // запястье гнётся не больше ~35° на первом узле
     const dir = ang > lim ? slerpDir(to, back, 1 - lim / ang * .55, V()) : back.clone().lerp(to, .45).normalize();
-    const P1 = W.clone().addScaledVector(dir, Math.min(.26, D * .40)), P2 = S.clone().addScaledVector(to, -D * .22).add(_c.set(.05, -.07, 0));
+    const P1 = W.clone().addScaledVector(dir, Math.min(.26, D * .40)), P2 = S.clone().addScaledVector(to, -D * .22).add(_c.set(.10, -.13, 0));
     const pt = (t, o) => { const u = 1 - t; return o.set(0, 0, 0).addScaledVector(W, u * u * u).addScaledVector(P1, 3 * u * u * t).addScaledVector(P2, 3 * u * t * t).addScaledVector(S, t * t * t); };
     let L = 0; const N = 16, len = [0], prev = W.clone(), cur = V(); for (let i = 1; i <= N; i++) { pt(i / N, cur); L += cur.distanceTo(prev); len.push(L); prev.copy(cur); }
     const at = s => { let i = 1; while (i < N && len[i] < s) i++; return (i - 1 + (s - len[i - 1]) / (len[i] - len[i - 1])) / N; };
@@ -366,7 +366,7 @@ class Hands {
     this.pool = {}; this.items = []; this.item = null; this.act = null; this.time = 0; this.grips = {};
     this.F = F; this.releasePos = V(); this.lean = { k: 0, hold: 0, to: V() }; this.recoil = { lean: V(), pos: V(), rot: V(), vp: V(), vr: V(), valueOf() { return Math.min(1, this.pos.length() * 14 + this.rot.length() * 9); } };
     this.cam = null; this.cq = new THREE.Quaternion(); this.cp = V(); this.lastCq = null; this.down = V(0, -1, 0); this.camV = V(); this.yaw = 0; this.pitch = 0; this.roll = 0;
-    this.pushK = 0; this.pushG = 0; this.braceK = 0; this.braceG = 0; this.braceT = 9; this.pushT = 9; this.stepPh = 0; this.stepN = 0; this.lastThrow = -9; this.lastHand = 1; this.poseName = 'idle'; this.poseT = 0; this.poseSec = 0; this.wait = [];
+    this.pushK = 0; this.pushG = 0; this.braceK = 0; this.braceG = 0; this.braceT = 9; this.pushT = 9; this.stepPh = 0; this.stepN = 0; this.lastThrow = -9; this.lastHand = 1; this.lastGrab = -9; this.grabHand = 0; this.poseName = 'idle'; this.poseT = 0; this.poseSec = 0; this.wait = [];
     for (const h of this.h) h.go((p, q, t) => this.restGoal(h, p, q, t), .01);
     // свой мягкий свет от лица: без него тварь в кулаке видна против солнца тёмной
     const fill = this.fill = new THREE.DirectionalLight('#ffe9d2', .85); fill.position.set(-.5, .7, 1); this.root.add(fill, fill.target);
@@ -403,15 +403,17 @@ class Hands {
     const G = it.grip, s = h.k ? G.sideL : G.sideR; q.copy(s.q); p.copy(s.p);
     p.y -= it.sag; p.z += it.sag * .2;
   }
-  gripFor(id) {
+  /* mir — крупную, что лежит головой вправо, так и держим: не крутить её через нос */
+  gripFor(id, mir) {
+    const key = mir ? id + '~' : id;
     const plate = (sp, H, hq) => { // без N: плоской стороной между большим и остальными, к глазам
       if (H.N) return bodyQuat(V(...H.A), V(...H.N)); const Y = V(0, 1, 0).applyQuaternion(hq), A = V(...H.A).addScaledVector(Y, -V(...H.A).dot(Y)).normalize();
       return bodyQuat(A, sp.lie === 'side' ? V().crossVectors(A, Y).multiplyScalar(V().crossVectors(A, Y).x < 0 ? -1 : 1) : Y.negate());
     };
-    if (this.grips[id]) return this.grips[id];
+    if (this.grips[key]) return this.grips[key];
     const sp = SPECIES[SP[id]], H = HOLD[id], scale = H.L / sp.len, s2 = [0, 0]; let G;
     if (H.t === 'hug') {
-      const A = V(...(H.A || [-.90, .16, .40])).normalize(), N = V(...(H.N || [.05, .95, .30])), bq = bodyQuat(A, N), g = 0, s = H.s ?? .24; section(sp, 0, s2); const top = Math.hypot(s2[0] * N.y, s2[1] * Math.sqrt(1 - N.y * N.y)) * H.L, B = V(.05, -.225 - top, -.74);
+      const A = V(...(H.A || [-.90, .16, .40])).normalize(), N = V(...(H.N || [.05, .95, .30])); if (mir) { A.x *= -1; N.x *= -1; } const bq = bodyQuat(A, N), g = 0, s = H.s ?? .24; section(sp, 0, s2); const top = Math.hypot(s2[0] * N.y, s2[1] * Math.sqrt(1 - N.y * N.y)) * H.L, B = V(.05, -.225 - top, -.74);
       G = { hug: true, scale, bq, g, B, L: H.L };
       const side = (sg, left) => { // сторона хвоста — правая рука, головы — левая (в своём, отражённом пространстве)
         const c = V(sg * s * H.L, 0, 0); section(sp, sg * s, s2);
@@ -425,7 +427,7 @@ class Hands {
         const fg = solveGrip(sp, scale, at.clone().sub(p).applyQuaternion(inv), inv.clone().multiply(bl), sg * s, F.claw);
         return { p, q: hq, fg };
       };
-      G.sideR = side(-1, false); G.sideL = side(1, true);
+      G.sideR = side(mir ? 1 : -1, false); G.sideL = side(mir ? -1 : 1, true);
     } else {
       const P = POSE[H.t], hq = handQuat(V(...(H.F || P.F)), V(...(H.U || P.U))), bq = plate(sp, H, hq), rel = hq.clone().invert().multiply(bq);
       section(sp, H.g, s2); const ny = Math.abs(_a.set(0, 1, 0).applyQuaternion(rel).y), ly = Math.abs(_a.set(0, 0, 1).applyQuaternion(rel).y);
@@ -435,7 +437,7 @@ class Hands {
       const fg = solveGrip(sp, scale, c, rel, H.g, start, H.t === 'pinch' ? [1, 1, 1, 0, 0] : null, gr);
       G = { scale, hq, rel, c, g: H.g, fg, B: V(...(H.B || P.B)), L: H.L, t: H.t };
     }
-    return this.grips[id] = G;
+    return this.grips[key] = G;
   }
 
   /* ───────── твари в руках ───────── */
@@ -449,7 +451,9 @@ class Hands {
     s.busy = true; return s;
   }
   drop(it) { it.s.busy = false; it.s.wrap.removeFromParent(); const i = this.items.indexOf(it); if (i >= 0) this.items.splice(i, 1); if (this.item === it) this.item = null; }
-  stow(it, T = .12) { // уходит вниз, в корзину на боку
+  /* в корзину на поясе. Только что взятую рука сама доносит до пояса и возвращается пустой */
+  stow(it, T = .12) {
+    if (it.t < .9 && !it.hug && it.fresh && !it.carry) { const h = it.h; if (this.item === it) this.item = null; it.carry = true; it.mode = 'carry'; it.ct = 0; it.cT = .24; h.go((p, q, t) => { this.restGoal(h, p, q, t); const k = 1 - smooth((t - .24) / .16); p.lerp(_a.set(.36, -.56, -.36), k); q.multiply(_jq.setFromAxisAngle(X1, -.5 * k)); }, .24); return; }
     if (this.item === it) this.item = null; it.mode = 'stow'; it.t = 0; it.T = T; it.p0 = it.p.clone(); it.q0 = it.q.clone(); it.s0 = it.scale; it.v0 = it.hug ? V() : it.h.v.clone().multiplyScalar(.35); it.v0.y += .25;
     for (const h of it.hug ? this.h : [it.h]) { h.go((p, q, t) => this.restGoal(h, p, q, t), .2); h.fg = F.relax.slice(); }
   }
@@ -467,63 +471,78 @@ class Hands {
     if (fresh && !a.hitDone) { a.queued = [species, w, from && Float32Array.from(from)]; return; }
     if (this.item && this.item.id === id && !fresh) return;
     if (this.item) this.stow(this.item);
-    const G = this.gripFor(id), series = this.time - this.lastThrow < .45, h = fresh || G.hug ? this.R : series && this.lastHand === 0 ? this.L : this.R;
-    const it = { id, sp, idx, grip: G, hug: !!G.hug, h, s: this.single(id), mode: fresh ? 'grab' : 'raise', t: 0, T: fresh ? PLAY.T_BACK : .13, p: V(), q: new THREE.Quaternion(), scale: G.scale, x0: V(), r0: V(), k: [0, 0, 0, 0], kv: [0, 0, 0, 0],
+    const G = fresh && a.sp === sp ? a.G : this.gripFor(id), series = this.time - this.lastThrow < .45, h = G.hug ? this.R : fresh ? a.h : series && this.lastHand === 0 ? this.L : this.R;
+    const it = { id, sp, idx, grip: G, hug: !!G.hug, h, s: this.single(id), mode: fresh ? 'grab' : 'raise', t: 0, T: fresh ? PLAY.T_LIFT[a.w] : .13, Q: fresh ? PLAY.T_HOLD : 0, sq: 9, p: V(), q: new THREE.Quaternion(), scale: G.scale, fresh, x0: V(), r0: V(), k: [0, 0, 0, 0], kv: [0, 0, 0, 0],
       flop: 0, puff: 0, nb: .25 + Math.random() * .5, bt: 9, bd: 0, bs: 1, sag: 0, sv: 0, drive: [0, 0, 0, 0], ph: Math.random() * TAU, hv: V() };
     (it.hug ? this.root : h.root).add(it.s.wrap); this.items.push(it); this.item = it;
-    if (fresh) { // тварь появляется там, где её схватили, и по дороге к лицу принимает размер «в руке»
-      a.held = true; it.s0 = a.k; it.sag = 0; it.sv = it.hug ? .9 : 0;
-      it.from = from && from.length === 9 ? Float32Array.from(from) : null;
-      const T = Math.max(.08, PLAY.T_BACK - a.t + PLAY.T_GRAB) * (it.hug ? 1.45 : 1);
-      for (const x of it.hug ? this.h : [h]) { x.go((p, q, t) => this.restGoal(x, p, q, t), T); }
-      if (!it.hug) this.L.go((p, q, t) => this.restGoal(this.L, p, q, t), .2);
-      it.nb = .22; // первый рывок сразу
-      if (it.hug) { this.kick(.0, -.35, .25, -.9, 0, (Math.random() - .5) * .5); this.R.srv.x -= 3; this.L.srv.x -= 3; } else this.kick(.02, -.03 - .05 * sp.w, .03, -.10 - .1 * sp.w, .05, .06);
+    if (fresh) { // тварь остаётся там, где её накрыла ладонь; размер «в руке» принимает по дороге к лицу
+      a.held = true; it.s0 = a.k; it.sag = 0; it.sq = 0; it.nb = .42;
+      it.from = from && from.length === 9 ? Float32Array.from(from) : null; it.up = a.up;
+      this.kick(.0, -.05 - .05 * sp.w, -.02, -.08 - .06 * sp.w, 0, .03 * (h.k ? -1 : 1)); // касание: голова чуть клюёт вслед за рукой
     } else { it.s0 = G.scale * .8; for (const x of it.hug ? this.h : [h]) x.go((p, q, t) => this.restGoal(x, p, q, t), .13); }
     if (sp.feel === 'octo') this.tintWraps(it.s.c);
-    this.fingersFor(it);
-    this.solveItem(it, 0, true);
+    this.fingersFor(it, fresh); this.solveItem(it, 0, true);
   }
-  fingersFor(it) {
-    const set = (h, fg) => { h.snap = 95; h.zeta = .48; h.fg = fg.slice(); };
+  /* soft — сжатие при взятии: пальцы ложатся на тело, а не захлопываются */
+  fingersFor(it, soft) {
+    const set = (h, fg) => { h.snap = soft ? 58 : 95; h.zeta = soft ? .66 : .48; h.fg = fg.slice(); };
     if (it.hug) { set(this.R, it.grip.sideR.fg); set(this.L, it.grip.sideL.fg); } else set(it.h, it.grip.fg);
   }
   kick(x, y, z, p, w, r) { const R = this.recoil; R.vp.add(_a.set(x, y, z)); R.vr.add(_a.set(p, w, r)); }
 
   /* ───────── действия ───────── */
-  reach(target, w = 1, species) {
+  /* Взятие в четыре фазы: раскрытая кисть заходит сверху и ложится вдоль тела (T_GRAB) → пальцы сжимаются, всё стоит (T_HOLD) → тварь отрывается с весом и по дуге едет к лицу (T_LIFT).
+     Хват у касания тот же, что потом в руке: ладонь и тело не прыгают друг относительно друга. pts — три точки тела, up — его спина, оба в мире. */
+  reach(target, w = 1, species, pts, up) {
     this.finish();
-    if (this.item) this.stow(this.item);
-    this.setPose('idle'); this.endDeny();
-    const a = this.act = { kind: 'reach', t: 0, target: target.clone(), w, two: w === 2, hitDone: false, backDone: false, k: 1, held: false };
+    const id = typeof species === 'number' ? SPECIES[species].id : species, H0 = HOLD[id || 'mackerel'], right = H0.t === 'hug' && !H0.A && pts && _a.set(pts[6] - pts[0], pts[7] - pts[1], pts[8] - pts[2]).applyQuaternion(_q.copy(this.cq).invert()).x > .12, G = this.gripFor(id || 'mackerel', right), two = !!G.hug, P = this.toCam(target, V()), side = P.x / Math.max(.3, -P.z), it = this.item;
+    // чья очередь: свободная рука, пока другая несёт; без груза — та, что ближе; далеко через весь кадр не тянемся
+    let h = this.R; if (!two) { const busy = it && !it.hug ? it.h : this.time - this.lastGrab < .7 ? this.h[this.grabHand] : null; h = busy ? (busy.k ? this.R : this.L) : side < -.12 ? this.L : this.R; if (side > .42) h = this.R; else if (side < -.42) h = this.L; }
+    if (it) this.stow(it);
+    this.setPose('idle'); this.endDeny(); this.lastGrab = this.time; this.grabHand = h.k;
+    const a = this.act = { kind: 'reach', t: 0, target: target.clone(), w: two ? 2 : Math.min(w, 1), two, h, hs: two ? this.h : [h], G, sp: SPECIES[SP[id]] || SPECIES[0], hitDone: false, backDone: false, k: 1, held: false, up: up ? V(...up) : V(0, 1, 0), ax: null };
+    if (pts) { a.ax = V(pts[6] - pts[0], pts[7] - pts[1], pts[8] - pts[2]); if (a.ax.lengthSq() < 1e-4) a.ax = null; else { a.ax.normalize(); a.target.addScaledVector(a.ax, (G.g || 0) * a.sp.len); } }
     const hit = new Promise(r => { a.hitR = r; }), back = new Promise(r => { a.backR = r; });
-    for (const h of a.two ? this.h : [this.R]) {
-      h.go((p, q) => this.reachGoal(a, h, p, q), PLAY.T_GRAB, { end: .55, kick: _d.set(.10, .25, .55).clone() });
-      h.snap = 130; h.zeta = .7; h.fg = (w === 0 ? F.pinchOpen : F.open).slice();
-    }
-    if (!a.two) this.L.srv.z += 1.2; // свободная рука уходит противовесом
+    for (const x of a.hs) { x.go((p, q, t) => this.reachGoal(a, x, p, q, t), PLAY.T_GRAB, { end: .12 }); x.snap = 48; x.zeta = .8; x.fg = (G.t === 'pinch' ? F.pinchOpen : F.open).slice(); }
+    if (!two) { const o = this.h[1 - h.k]; o.srv.z += .5; o.sv.z += .10; } // другая рука чуть отходит противовесом
     return { hit, back };
   }
   toCam(v, out) { return out.copy(v).sub(this.cp).applyQuaternion(_q.copy(this.cq).invert()); }
-  reachGoal(a, h, p, q) {
+  /* центр хвата в осях кисти, когда тварь в m раз крупнее, чем «в руке» */
+  gripC(G, m, out) { out.copy(G.c); const b = G.t === 'fist' || G.t === 'cup' ? -RIG.PALM : G.t === 'back' ? -.016 : -.030; out.y = b + (G.c.y - b) * Math.min(m, 1.9); return out; }
+  reachGoal(a, h, p, q, t = 9) {
     /* рука не длиннее человеческой: от плеча до твари не больше ARM. Дальше — достаёт наклон корпуса (lean), а ладонь на экране всё равно ложится точно на тварь */
-    const P = this.toCam(a.target, _d), d = P.length(); if (h.k) P.x *= -1;
-    const A = lerp(ARM[0], ARM[1], smooth((d - .7) / 1.8)), n = 1 / Math.max(d, .01), sx = a.two ? 0 : SHOULDER[0], b = (P.x * sx + P.y * SHOULDER[1] + P.z * SHOULDER[2]) * n, ss = sx * sx + SHOULDER[1] ** 2 + SHOULDER[2] ** 2;
-    const de = clamp(b + Math.sqrt(Math.max(.02, b * b - ss + A * A)), .40, Math.max(.40, d)); a.k = de * n; P.multiplyScalar(a.k);
-    const f = V().copy(P).sub(_a.set(.27, -.40, .02)).normalize(); f.y -= .12;
-    let u, c;
-    if (a.two) { P.x += .15 * Math.min(1, a.k * 1.2); u = V(-.35, .9, .1); c = _b.set(0, -.035, -.09); f.x -= .04; f.y += .30 * smooth((d - .5) / .8); }
-    else if (a.w === 0) { u = V(-.85, .50, 0); c = _b.set(-.034, -.055, -.128); }
-    else { u = V(-.92, .35, 0); c = _b.set(-.004, -.050, -.088); }
-    f.y -= .55 * smooth((d - .5) / .8); handQuat(f, u, q); p.copy(c).applyQuaternion(q).negate().add(P);
+    const G = a.G, P = this.toCam(a.target, V()), d = P.length(), mir = v => { if (h.k) v.x *= -1; return v; }; mir(P);
+    const A = lerp(ARM[0], ARM[1], smooth((d - .7) / 1.8)), n1 = 1 / Math.max(d, .01), sx = a.two ? 0 : SHOULDER[0], b = (P.x * sx + P.y * SHOULDER[1] + P.z * SHOULDER[2]) * n1, ss = sx * sx + SHOULDER[1] ** 2 + SHOULDER[2] ** 2;
+    const de = clamp(b + Math.sqrt(Math.max(.02, b * b - ss + A * A)), .40, Math.max(.40, d)); a.k = de * n1; P.multiplyScalar(a.k);
+    const dir = P.clone().normalize(), dn = mir(this.down.clone()), late = 1 - smooth((t / PLAY.T_GRAB - .30) / .70), m = a.k / G.scale;   // late: 1 в начале пути → 0 у касания
+    if (a.two) { // обе ладони заходят под бока с двух сторон и смыкаются на теле
+      /* ширина объятия — по тому, как тело лежит в кадре: поперёк — ладони у хвоста и головы, вдоль взгляда — у самых боков. Пальцы идут вперёд и вниз, под брюхо; ладонями вверх кисти развернутся уже на подъёме */
+      const s = h.k ? G.sideL : G.sideR, ax = a.ax ? _c.copy(a.ax).applyQuaternion(_q.copy(this.cq).invert()) : null, cross = ax ? Math.abs(ax.x) : .6, r = a.sp.r[1] * a.k;
+      const wide = lerp(r * 1.25 + .015, Math.min(.30, Math.abs(s.p.x) * Math.min(m, 1.2)), smooth(cross * 1.15 - .15)), kk = smooth(cross * 1.15 - .15), long = a.sp.r[1] / a.sp.len < .26;
+      p.copy(P).add(_a.set(wide + RIG.PALM, -.015, .062)); if (ax && long) p.y += clamp((ax.x > 0 ? 1 : -1) * ax.y * (h.k ? -1 : 1) * (2 * kk - 1) * wide, -.09, .09);   // ладони вдоль наклона тела, а у боков — поперёк
+      handQuat(_a.set(-.30, -.36 + .30 * late, -.90), _b.set(-.10 + .25 * late, .95, -.30), q); q.slerp(s.q, .22);
+      p.x += .13 * late; p.y += .05 * late; p.z += .07 * late; return;
+    }
+    const cup = G.t === 'cup', n = dir.clone().multiplyScalar(cup ? 1 : .60).addScaledVector(dn, cup ? -.10 : .62).normalize();   // куда давит ладонь
+    const f = P.clone().sub(_a.set(.27, -.40, .02)); f.addScaledVector(n, -f.dot(n)).normalize(); const e2 = V().crossVectors(n, f);
+    if (a.ax && !cup) { // кисть доворачивается вдоль тела, но не дальше, чем гнётся запястье; остаток тварь довернёт в руке сама
+      const ax = mir(_c.copy(a.ax).applyQuaternion(_q.copy(this.cq).invert())), u = ax.dot(f), v = ax.dot(e2); if (u * u + v * v > .06) {
+        const g = _x.set(1, 0, 0).applyQuaternion(G.rel); let y = Math.atan2(v, u) - Math.atan2(g.x, -g.z); y -= Math.PI * Math.round(y / Math.PI); y = clamp(y, -.60, .85); f.multiplyScalar(Math.cos(y)).addScaledVector(e2, Math.sin(y)); }
+    }
+    f.addScaledVector(n, .22 * (1 - late) - .30 * late).normalize();   // подлетает с приподнятыми пальцами, ложится ладонью
+    handQuat(f, V().crossVectors(n, f).negate(), q); this.gripC(G, m, _c).applyQuaternion(q); p.copy(P).sub(_c).addScaledVector(n, -.13 * late).addScaledVector(dn, -.05 * late);
   }
+  /* отрыв и дуга к лицу: сперва вверх, потом к себе */
+  lift(a) { const it = this.item, T = it.T; for (const h of a.hs) { h.go((p, q, t) => { this.restGoal(h, p, q, t); const k = clamp(t / T, 0, 1); p.y += Math.sin(Math.PI * k) * (it.hug ? .045 : .075) * (1 - k * .4); }, T); h.snap = 80; h.zeta = .55; } if (it.hug) { it.sv = .55; this.kick(0, -.12, .10, -.35, 0, (Math.random() - .5) * .25); } }
   finish() { // незавершённое действие закрывается сразу: ни один Promise не должен повиснуть
     const a = this.act; if (!a) return; this.act = null;
     if (a.kind === 'reach') { if (!a.hitDone) a.hitR(); if (!a.backDone) a.backR(); }
     if (a.kind === 'throw' && !a.out) this.release(a);
   }
-  throwAt(target, w) {
+  throwAt(target, w, species) {
     this.finish(); this.setPose('idle'); this.endDeny();
+    if (species && this.item && this.item.id !== species) { this.drop(this.item); this.hold(species, w); const n = this.item; if (n) { n.t = n.Q + n.T; n.mode = 'hold'; } }   // летит то, что в руке: другую достаём из-за пояса прямо в замах
     const it = this.item, two = it ? it.hug : w === 2, h = it && !two ? it.h : this.time - this.lastThrow < .45 && this.lastHand === 0 ? this.L : this.R;
     const a = this.act = { kind: 'throw', t: 0, target: target.clone(), it, two, h, ph: 0, out: false };
     for (const x of two ? this.h : [h]) x.go((p, q, t) => { this.restGoal(x, p, q, t); p.add(_a.set(.035, two ? -.05 : .075, .12)); q.multiply(_jq.setFromAxisAngle(X1, two ? -.25 : .45)); }, .042);
@@ -603,29 +622,33 @@ class Hands {
 
   /* Где тварь сейчас: сцепка с кистью, гашение стартового сдвига, провисание по трём точкам. */
   solveItem(it, dt, init) {
-    const G = it.grip, h = it.h, sp = it.sp, wrap = it.s.wrap; it.t += dt;
+    const G = it.grip, h = it.h, sp = it.sp, wrap = it.s.wrap; it.t += dt; it.sq += dt; if (it.carry) it.ct += dt;
     if (it.mode === 'stow') {
       const k = clamp(it.t / it.T, 0, 1), e = k * k * (2 - k) ; it.p.copy(it.p0).addScaledVector(it.v0, it.t * (1 - k)); _a.set(it.hug ? .30 : .34, -.60, -.34); it.p.lerp(_a, e);
       it.q.copy(it.q0).multiply(_q.setFromAxisAngle(Z1, -1.1 * e)); it.scale = lerp(it.s0, it.s0 * .72, e);
     } else {
-      const k = clamp(it.t / it.T, 0, 1);
+      const k = clamp((it.t - it.Q) / it.T, 0, 1);
       it.scale = lerp(it.s0, G.scale, smooth(k)); const m = it.scale / G.scale;
       if (it.hug) { // тело лежит между двух кистей и повторяет их общий сдвиг
         _a.copy(this.R.op).sub(G.sideR.p); _b.copy(this.L.op).sub(G.sideL.p); _b.x *= -1; it.p.copy(_a).add(_b).multiplyScalar(.5).add(G.B);
         qlog(_q.copy(G.sideR.q).invert().premultiply(this.R.oq), _c); it.q.copy(G.bq).premultiply(qexp(_c.multiplyScalar(.5), _q));
       } else {
-        _b.copy(G.c); if (G.t === 'fist' || G.t === 'cup') _b.y = -RIG.PALM + (G.c.y + RIG.PALM) * m;
+        this.gripC(G, m, _b);
         it.p.copy(_b).applyQuaternion(h.oq).add(h.op); it.q.copy(h.oq).multiply(G.rel);
       }
       if (init && it.mode === 'raise') { it.x0.set(.33, -.62, -.36).sub(it.p); it.r0.set(0, 0, -.8); }
-      if (init && it.mode === 'grab') { // стартовая поза — из мира (если дали три точки) или просто на месте цели
-        const a = this.act; if (a) { this.toCam(a.target, _d).multiplyScalar(a.k); if (!it.hug && h.k) _d.x *= -1; it.x0.copy(_d).sub(it.p).clampLength(0, .35); }
-        if (it.from) { const A = V(it.from[6] - it.from[0], it.from[7] - it.from[1], it.from[8] - it.from[2]).applyQuaternion(_q.copy(this.cq).invert()); if (A.lengthSq() > .001) { qlog(bodyQuat(A, V(0, 1, .3)).multiply(it.q.clone().invert()), it.r0); } }
+      if (init && it.mode === 'grab') { // стартовая поза — та же, что в куче: место, поворот, изгиб
+        const a = this.act, inv = _q2.copy(this.cq).invert().clone(), mir = v => { if (!it.hug && h.k) v.x *= -1; return v; };
+        if (a) { mir(this.toCam(a.target, _d).multiplyScalar(a.k)); it.x0.copy(_d).sub(it.p).clampLength(0, .35); }
+        if (it.from) { const f = it.from, A = mir(V(f[6] - f[0], f[7] - f[1], f[8] - f[2]).applyQuaternion(inv)); if (A.lengthSq() > .001) {
+          const U = mir((it.up || V(0, 1, 0)).clone().applyQuaternion(inv)), Q0 = bodyQuat(A, U).clone(); qlog(Q0.clone().multiply(it.q.clone().invert()), it.r0);
+          const iq = Q0.clone().invert(), bend = (o, i) => { const v = mir(V(f[o] - f[3], f[o + 1] - f[4], f[o + 2] - f[5]).applyQuaternion(inv)).applyQuaternion(iq), l = Math.max(.02, v.lengthSq()); it.k[i] = clamp(2 * v.y / l * sp.len, -3, 3); it.k[i + 1] = clamp(2 * v.z / l * sp.len, -3, 3); }; bend(0, 0); bend(6, 2); } }
         else it.r0.set(0, 0, 0);
       }
-      if (k < 1) { decay(it.x0, _c.set(0, 0, 0), 0, k, it.T, _d); it.p.add(_d); decay(it.r0, _c.set(0, 0, 0), 0, k, it.T, _d); it.q.premultiply(qexp(_d, _q)); } else if (it.mode !== 'hold') it.mode = 'hold';
+      if (k < 1) { decay(it.x0, _c.set(0, 0, 0), 0, k, it.T, _d); it.p.add(_d); decay(it.r0, _c.set(0, 0, 0), 0, Math.pow(k, 1.25), it.T, _d); it.q.premultiply(qexp(_d, _q)); } else if (it.mode !== 'hold' && !it.carry) it.mode = 'hold';
     }
     wrap.position.copy(it.p); wrap.quaternion.copy(it.q);
+    { const e = it.sq < .5 ? Math.exp(-it.sq * 11) * Math.sin(Math.min(1, it.sq / .05) * 1.57) * Math.cos(it.sq * 26) * (1.15 - sp.stiff) * .26 : 0; wrap.scale.set(1 + e * .45, 1 - e, 1 + e * .45); } // сжали — мягкое тело сплющилось и отыграло
     // провисание: по две кривизны на хвост и голову; тянут вес, рывок кисти и характер
     const soft = 1 - sp.stiff, inv = _q.copy(it.q).invert(); _c.copy(this.down); if (!it.hug && h.k) _c.x *= -1; _c.applyQuaternion(inv);
     _d.copy(it.p).sub(it.lp || it.p).multiplyScalar(dt ? 1 / dt : 0); it.lp = (it.lp || V()).copy(it.p); _a.copy(_d).sub(it.hv).multiplyScalar(dt ? 1 / dt : 0).clampLength(0, 60); it.hv.copy(_d); _a.applyQuaternion(inv);
@@ -666,7 +689,7 @@ class Hands {
     const it = this.item; if (it) { this.temper(it, dt); if (it.hug) { it.sv += (-it.sag * 190 - it.sv * 17) * dt; it.sag += it.sv * dt; } }
 
     for (const h of this.h) {
-      const mine = it && (it.h === h || it.hug), busy = this.act && (this.act.two || (this.act.kind === 'throw' ? this.act.h === h : !h.k));
+      const mine = it && (it.h === h || it.hug), busy = this.act && (this.act.two || this.act.h === h);
       if (!mine && !busy && this.poseName === 'idle' && !(h.k && this.den)) { // свободная кисть
         const src = h.k && this.braceK > .3 ? F.fist : this.pushK > .3 ? F.flat : F.relax, k = Math.min(1, dt * 10); if (h.t > .06) { for (let i = 0; i < 20; i++) h.fg[i] += (src[i] + (i % 4 < 3 ? .04 * Math.sin(T * 1.3 + i * .7) : 0) - h.fg[i]) * k; h.snap = 45; h.zeta = .8; }
       }
@@ -677,26 +700,27 @@ class Hands {
       _c.set(this.pitch * .035 + pit * .5, s * this.yaw * .045, s * (this.yaw * .03 - roll * .9 - dRoll * .06));
       for (let j = 0; j < n; j++) { h.sv.addScaledVector(_b.copy(_a).sub(h.s), w2 * e).multiplyScalar(1 - c * e); h.s.addScaledVector(h.sv, e); h.srv.addScaledVector(_b.copy(_c).sub(h.sr), w2 * 1.35 * e).multiplyScalar(1 - c * 1.1 * e); h.sr.addScaledVector(h.srv, e); }
       h.s.clampLength(0, .075); h.sr.clampLength(0, .55);
-      const damp = busy && this.act.kind === 'reach' && !this.act.hitDone ? .35 : 1; // к цели рука идёт точно
+      const damp = busy && this.act.kind === 'reach' && !this.act.lifted ? .3 : 1; // к цели рука идёт точно
       h.op.copy(h.p).addScaledVector(h.s, damp); h.oq.copy(h.q).premultiply(qexp(_c.copy(h.sr).multiplyScalar(damp), _q));
       if (h.flinch > 0) { h.flinch -= dt; for (let i = 4; i < 20; i++) if (i % 4 < 2) h.f[i] = lerp(h.f[i], h.fg[i] - .45, Math.min(1, dt * 40)); }
       h.applyFingers(); h.applyArm();
-      const oc = it && it.h === h && it.sp.feel === 'octo' && it.t > .08; h.wk = clamp(h.wk + (oc ? dt / .30 : -dt / .11), 0, 1);
+      const oc = it && it.h === h && it.sp.feel === 'octo' && it.t > it.Q + it.T * .75; h.wk = clamp(h.wk + (oc ? dt / .34 : -dt / .11), 0, 1);
       if (h.wk > 0 || h.wraps[0].mesh.visible) { const sq = oc ? .5 + .5 * Math.sin(T * 2.3) : 0; h.wraps[0].set(h.wk, sq, T); h.wraps[1].set(clamp(h.wk * 1.4 - .4, 0, 1), sq, T + 1); }
     }
-    for (const x of this.items.slice()) { this.solveItem(x, dt); if (x.mode === 'stow' && x.t >= x.T) this.drop(x); }
+    for (const x of this.items.slice()) { this.solveItem(x, dt); if (x.mode === 'stow' && x.t >= x.T || x.carry && x.ct >= x.cT) this.drop(x); }
     // отдача: ведущий прибавляет её к камере (метры и радианы в осях камеры: rot.x — кивок, y — рыскание, z — крен)
     /* наклон корпуса: вдоль луча к твари, поэтому на экране она не уезжает; в серии взятий тело не качается туда-сюда, а остаётся наклонённым */
-    { const l = this.lean, a = this.act, on = a && a.kind === 'reach' && !a.hitDone; if (on) { l.hold = .16; l.to.copy(a.target).sub(this.cp); const d = l.to.length(); l.to.multiplyScalar(clamp((d - 1.1) * .22, 0, .42) / Math.max(d, .01)); } else l.hold -= dt; const go = l.hold > 0; this.recoil.lean.lerp(go ? l.to : _a.set(0, 0, 0), 1 - Math.exp(-dt * (go ? 15 : 6))); }
+    { const l = this.lean, a = this.act, on = a && a.kind === 'reach' && !a.lifted && !a.empty; if (on) { l.hold = .16; l.to.copy(a.target).sub(this.cp); const d = l.to.length(); l.to.multiplyScalar(clamp((d - 1.1) * .22, 0, .42) / Math.max(d, .01)); } else l.hold -= dt; const go = l.hold > 0; this.recoil.lean.lerp(go ? l.to : _a.set(0, 0, 0), 1 - Math.exp(-dt * (go ? 15 : 6))); }
     const R = this.recoil; for (const [x, vv] of [[R.pos, R.vp], [R.rot, R.vr]]) { vv.addScaledVector(x, -230 * dt).multiplyScalar(Math.max(0, 1 - 19 * dt)); x.addScaledVector(vv, dt); }
   }
   runAct(dt) {
     const a = this.act; if (!a) return; a.t += dt;
     if (a.kind === 'reach') {
-      if (a.t > .112 && !a.grabbing) { a.grabbing = true; for (const h of a.two ? this.h : [this.R]) { h.snap = 95; h.zeta = .48; h.fg = (a.w === 0 ? F.pinchOpen : F.claw).map((x, i) => i % 4 === 3 ? x : x + (F.fist[i] - x) * (a.w === 0 ? .30 : .42)); } }
-      if (a.t >= PLAY.T_GRAB && !a.hitDone) { a.hitDone = true; a.hitR(); if (a.queued) this.hold(...a.queued); }
-      if (a.hitDone && !a.held && a.t > PLAY.T_GRAB + .06 && !a.empty) { a.empty = true; for (const h of a.two ? this.h : [this.R]) h.go((p, q, t) => this.restGoal(h, p, q, t), .2); } // пусто — просто вернуть
-      if (a.t >= PLAY.T_GRAB + PLAY.T_BACK) { a.backDone = true; this.act = null; a.backR(); }
+      const T = PLAY.T_GRAB, Q = PLAY.T_HOLD, own = a.G; if (a.t > T * .55 && !a.shaped) { a.shaped = true; for (const h of a.hs) { const fg = a.two ? h.k ? own.sideL.fg : own.sideR.fg : own.fg, open = own.t === 'pinch' ? F.pinchOpen : F.open; h.snap = 60; h.zeta = .85; h.fg = open.map((x, i) => lerp(x, fg[i], i % 4 === 3 ? .8 : .38)); } }   // по дороге кисть принимает ширину тела
+      if (a.t >= T && !a.hitDone) { a.hitDone = true; a.hitR(); if (a.queued) this.hold(...a.queued); }
+      if (a.held && !a.lifted && a.t >= T + Q && this.item) { a.lifted = true; this.lift(a); }
+      if (a.hitDone && !a.held && a.t > T + .06 && !a.empty) { a.empty = true; for (const h of a.hs) { h.go((p, q, t) => this.restGoal(h, p, q, t), .24); h.fg = F.relax.slice(); } } // пусто — просто вернуть
+      if (a.t >= T + Q + PLAY.T_LIFT[a.w]) { a.backDone = true; this.act = null; a.backR(); }
     } else {
       if (a.t >= .038 && !a.ph) { a.ph = 1; for (const x of a.two ? this.h : [a.h]) x.go((p, q) => this.aimGoal(a, x, p, q), .075, { end: .5 }); }
       if (!a.out) { if (a.t >= .056) this.release(a); else this.aimRelease(a); }

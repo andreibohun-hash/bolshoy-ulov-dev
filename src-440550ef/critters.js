@@ -29,15 +29,15 @@ const clamp = (v, a, b) => v < a ? a : v > b ? b : v, mix = (a, b, k) => a + (b 
    soft: [размах щупалец/плавников; частота; провисание; закрутка кончика]; idle — редкие подёргивания без трепыхания
    limb: [веер щупалец, рад; закрутка кончика, рад; размах волны, рад; частота] — у каждого щупальца свой честный изгиб, длина не меняется
    br: [где дышит (x), ширина, размах, частота]; puff — насколько раздувается; glow — светится само */
-const BASE = { flop: [.85, 15, 2.6, 0], swim: [.42, 5.5], rip: [.0, 4], soft: [.022, 3.2, .03, 0], idle: .16, br: [.24, .09, .035, 2.6], limb: [0, 0, 0, 1], puff: 0, glow: 0, rough: .56, trans: .35, rel: .45 };
+const BASE = { flop: [.60, 10.5, 2.6, 0], swim: [.42, 5.5], rip: [.0, 4], soft: [.022, 3.2, .03, 0], idle: .16, br: [.24, .09, .035, 2.6], limb: [0, 0, 0, 1], puff: 0, glow: 0, rough: .56, trans: .35, rel: .45 };
 const FEEL = {
-  fish: { flop: [1.2, 14, 2.6, 0] }, big: { flop: [.65, 7, 2.2, 0], swim: [.34, 2.8], idle: .10, br: [.2, .1, .02, 1.5], rough: .52, rel: .30 },
-  puffer: { flop: [.30, 17, 2, 0], swim: [.22, 8], soft: [.03, 9, 0, 0], br: [.05, .3, .035, 2.4], puff: .13, rough: .56, rel: .7 },
-  flat: { flop: [.75, 9, 2.4, 1], swim: [.16, 3.2], rip: [.085, 3.4], soft: [.012, 2.4, .02, 0], br: [.2, .14, .05, 1.9], idle: .18, rough: .52, rel: .7 },
+  fish: { flop: [.78, 10.5, 2.6, 0] }, big: { flop: [.42, 5.5, 2.2, 0], swim: [.34, 2.8], idle: .10, br: [.2, .1, .02, 1.5], rough: .52, rel: .30 },
+  puffer: { flop: [.20, 11, 2, 0], swim: [.22, 6], soft: [.022, 5, 0, 0], br: [.05, .3, .035, 2.4], puff: .13, rough: .56, rel: .7 },
+  flat: { flop: [.50, 6.5, 2.4, 1], swim: [.16, 3.2], rip: [.085, 3.4], soft: [.012, 2.4, .02, 0], br: [.2, .14, .05, 1.9], idle: .18, rough: .52, rel: .7 },
   octo: { flop: [.35, 5, 1.6, 1], swim: [.12, 2.2], soft: [.085, 1.15, .30, .30], limb: [.95, 2.6, .75, 1.25], br: [.30, .16, .085, 1.7], idle: .22, rough: .57, trans: .25, rel: 1 },
-  squid: { flop: [.45, 7, 1.8, 1], swim: [.10, 3], rip: [.05, 5.5], soft: [.060, 1.5, .24, .20], limb: [.42, 1.1, .55, 1.7], br: [.12, .2, .06, 2.2], idle: .2, rough: .50, trans: .45 },
-  shell: { flop: [.10, 9, 1.5, 1], swim: [.05, 3], soft: [.075, 6.5, .0, 0], br: [0, .2, .01, 2], idle: .12, rough: .54, trans: .1, rel: .8 },
-  shrimp: { flop: [1.05, 16, 1.2, 1], swim: [.25, 6], soft: [.05, 6, .02, 0], br: [0, .3, .02, 3], idle: .2, rough: .50, trans: .6 },
+  squid: { flop: [.34, 5.5, 1.8, 1], swim: [.10, 3], rip: [.045, 3.8], soft: [.060, 1.5, .24, .20], limb: [.42, 1.1, .55, 1.7], br: [.12, .2, .06, 2.2], idle: .2, rough: .50, trans: .45 },
+  shell: { flop: [.06, 6.5, 1.5, 1], swim: [.05, 3], soft: [.034, 3.8, .0, 0], br: [0, .2, .01, 2], idle: .12, rough: .54, trans: .1, rel: .8 },
+  shrimp: { flop: [.70, 11, 1.2, 1], swim: [.22, 5], soft: [.034, 4.2, .02, 0], br: [0, .3, .02, 3], idle: .2, rough: .50, trans: .6 },
   star: { flop: [.30, 2.4, 1.5, 1], swim: [.1, 1.2], soft: [.05, .9, .05, .06], br: [0, .2, .02, 1], idle: .16, rough: .66, trans: .1, rel: 1.3 },
   jelly: { flop: [.18, 3, 1.4, 1], swim: [.08, 1.6], rip: [.03, 2.1], soft: [.085, 1.3, .26, .12], limb: [.40, .8, .60, 1.35], br: [.26, .22, .16, 2.1], idle: .2, rough: .30, trans: 1, glow: .55, rel: .2 },
   eel: { flop: [1.05, 8, 5.2, 0], swim: [.62, 3.4], soft: [.012, 3, .02, 0], idle: .24, br: [.36, .07, .07, 2.1], rough: .50 },
@@ -45,7 +45,7 @@ const FEEL = {
   junk: { flop: [0, 1, 1, 0], swim: [0, 1], soft: [0, 1, 0, 0], idle: 0, br: [0, 1, 0, 1], rough: .55, trans: 0 },
   glass: { flop: [0, 1, 1, 0], swim: [0, 1], soft: [0, 1, 0, 0], idle: 0, br: [0, 1, 0, 1], rough: .16, trans: .9, rel: .05 },
 };
-const ONE = { angler: { glow: .9, rough: .5 }, tuna: { flop: [.85, 11, 2.2, 0], rel: .28 }, lobster: { flop: [.55, 13, 1.2, 1] } };
+const ONE = { angler: { glow: .9, rough: .5 }, tuna: { flop: [.55, 8, 2.2, 0], rel: .28 }, lobster: { flop: [.34, 9, 1.2, 1] } };
 /* доводка цвета по видам: [множитель rgb, добавка от яркости rgb] — только насыщенным местам, глаза и брюхо не трогает. Соседи по куче обязаны различаться тоном */
 const GRADE = { flounder: [.60, .80, .85, .02, .04, .01], octopus: [.50, .78, .92, 0, 0, .04], crab: [1.0, 1.15, .75, .02, .20, .0], seabass: [.88, .78, .82, 0, 0, .01] };
 const HAB = SPECIES.map(s => ({ ...BASE, ...FEEL[s.feel], ...ONE[s.id] }));
@@ -59,6 +59,8 @@ attribute vec4 iA; attribute vec4 iB; attribute vec4 iC; attribute vec4 iD; attr
 uniform float uT; uniform vec4 uAt, uFlop, uSwim, uSoft, uBr, uPuff, uLimb; uniform sampler2D uH; uniform vec4 uHb;
 varying vec4 vW; varying vec4 vM; varying vec3 vO;
 vec3 cPos, cNor;
+/* Волна, которая в возне ускоряется. Частоту на лету менять нельзя: фаза = время × частота, и через пять минут рейса любая прибавка проматывает её на сотни радиан — клешни дребезжат. Поэтому две волны с постоянными частотами и плавный переход */
+float two(float w, float p, float f) { return mix(sin(w + p), sin(w * 1.7 + p), clamp(f, 0., 1.)); }
 void cBend(vec3 pos, vec3 nor) {
   float L = uAt.w * iD.w, seed = iC.w, S = seed * 43.0, sw = iE.y, mode = iE.w;
   /* слои возни: каждый оживает в своё время; больше пятой части кучи разом не шевелится */
@@ -71,11 +73,11 @@ void cBend(vec3 pos, vec3 nor) {
   /* надулся ёж */
   q += normalize(pos * vec3(.7, 1., 1.) + vec3(1e-4)) * aSoft.z * iB.w * uPuff.x;
   /* волна по краю плавников и крыльев */
-  float e = pos.z * pos.z * 6.; q.y += uSwim.z * min(e, 1.4) * (sw + f * .9 + .10) * sin(uT * uSwim.w * (1. + f) + pos.x * 8. + S);
+  float e = pos.z * pos.z * 6.; q.y += uSwim.z * min(e, 1.4) * (sw + f * .9 + .10) * two(uT * uSwim.w, pos.x * 8. + S, f);
   /* мягкое: щупальца, ноги, усы, кончики плавников */
-  float act = .42 + .58 * life + f * .9 + sw * .5, w1 = uT * uSoft.y * (1. + f * .8);
+  float act = .42 + .58 * life + f * .9 + sw * .5, w1 = uT * uSoft.y;
   if (limb) {
-    float lm = max(0., aLimb.w - q.x), k1 = lm / (aLimb.w + .5), sd = sin(ph * 5.3), way = sd < 0. ? -1. : 1., wl = uT * uLimb.w * (.8 + .4 * fract(ph)) * (1. + f * .7) + ph;
+    float lm = max(0., aLimb.w - q.x), k1 = lm / (aLimb.w + .5), sd = sin(ph * 5.3), way = sd < 0. ? -1. : 1., wl = uT * uLimb.w * (.8 + .4 * fract(ph)) + ph;
     float open = mode < .5 ? 1. : mode < 1.5 ? .55 : .20 + .26 * sin(uT * uBr.w * .5 + S), roll = uLimb.y * way * (.45 + .55 * abs(sd)) * (mode > 1.5 ? .35 : 1.), am = uLimb.z * (.40 + .45 * life + .8 * f);
     vec3 C = vec3(min(q.x, aLimb.w), aLimb.xy), D = vec3(-1., 0., 0.), Uy = vec3(0., 1., 0.), Lz = vec3(0., 0., 1.); if (lm > 0.) { C.x = aLimb.w;
       for (int k = 0; k < 4; k++) { float g = k == 0 ? .1127 : k == 1 ? .5 : k == 2 ? .8873 : 1., wg = k == 1 ? .4444 : k == 3 ? 0. : .2778, m = k1 * g;
@@ -83,8 +85,8 @@ void cBend(vec3 pos, vec3 nor) {
         float cy = cos(yaw), sy = sin(yaw), cp = cos(pit), sp = sin(pit); D = vec3(-cy * cp, sp, sy * cp); C += D * (lm * wg); if (k == 3) { Lz = vec3(sy, 0., cy); Uy = vec3(cy * sp, cp, -sy * sp); } }
       q = C + Uy * (q.y - aLimb.x) + Lz * (q.z - aLimb.y); nor = normalize(D * -nor.x + Uy * nor.y + Lz * nor.z); }
   } else {
-  q.z += uSoft.x * act * r * sin(w1 + ph - r * 3.4);
-  q.y += uSoft.x * act * r * .75 * sin(w1 * .83 + ph * 1.7 - r * 2.8);
+  q.z += uSoft.x * act * r * two(w1, ph - r * 3.4, f);
+  q.y += uSoft.x * act * r * .75 * two(w1 * .83, ph * 1.7 - r * 2.8, f);
   float curl = uSoft.w * r * r * (.55 + .45 * sin(uT * .45 + ph)); q.x += curl * .45; q.y += curl * .32 * (1. - .6 * step(mode, .5)); q.z += curl * .35 * sin(ph * 3.); }
   /* базис в середине тела */
   vec3 A = iB.xyz - iA.xyz, B = iC.xyz - iB.xyz; float la = length(A) + 1e-5, lb = length(B) + 1e-5; A /= la; B /= lb;
@@ -257,7 +259,7 @@ export async function loadCritters({ base = 'assets/critters/', renderer = null,
   }));
 
   const root = new THREE.Group(); root.name = 'critters'; root.matrixAutoUpdate = false;
-  const crit = { root, kinds, LOOK, quality: 1, stats: { tris: 0, calls: 0, shown: 0, ms: 0, lod: [0, 0, 0], shadowTris: 0, bias: 1 } };
+  const crit = { root, kinds, LOOK, quality: 1, upAt: (i, out = [0, 1, 0]) => { out[0] = ups[i * 3]; out[1] = ups[i * 3 + 1]; out[2] = ups[i * 3 + 2]; return out; }, stats: { tris: 0, calls: 0, shown: 0, ms: 0, lod: [0, 0, 0], shadowTris: 0, bias: 1 } };
 
   /* ───────── карта высот кучи: пятна-тени на палубе и затемнение щелей между телами ───────── */
   const { NX, NZ, MAX } = LOOK.H, HX = DECK.X + .35, HZ0 = DECK.Z0 - .35, HZ1 = DECK.Z1 + .35, hc = new Float32Array(NX * NZ), hb = new Float32Array(NX * NZ), hd = new Uint8Array(NX * NZ), kx = NX / (HX * 2), kz = NZ / (HZ1 - HZ0);

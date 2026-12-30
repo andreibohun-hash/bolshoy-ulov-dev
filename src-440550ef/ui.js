@@ -20,6 +20,7 @@ const G = {
   check: '<path d="M9.700 18.700 3.900 13a1.700 1.700 0 0 1 2.400-2.400l3.500 3.500 8-8.300a1.700 1.700 0 0 1 2.500 2.400L12.100 18.700a1.700 1.700 0 0 1-2.400 0z"/>',
   help: '<path d="M8.300 9.200a1.600 1.600 0 0 1-3.200-.3C5.300 5.400 8.300 3 12 3s6.800 2.300 6.800 5.700c0 2.800-1.800 4-3.200 5-1.200.8-1.900 1.300-1.900 2.200a1.700 1.700 0 0 1-3.400 0c0-2.700 1.800-3.900 3.300-4.900 1.100-.7 1.800-1.200 1.800-2.200 0-1.500-1.500-2.500-3.400-2.500-2 0-3.500 1.200-3.700 2.900z"/><circle cx="12" cy="20.200" r="1.900"/>',
 };
+G.ad = '<path d="M4.500 4h15A2.500 2.500 0 0 1 22 6.500v11a2.500 2.500 0 0 1-2.500 2.500h-15A2.500 2.500 0 0 1 2 17.500v-11A2.500 2.500 0 0 1 4.500 4zm5 4.100v7.800c0 .7.800 1.100 1.400.8l6-3.900c.500-.4.500-1.200 0-1.500l-6-4c-.6-.4-1.400.1-1.400.8z" fill-rule="evenodd"/>';
 const glyph = (n, cls = '') => `<svg class="u-g ${cls}" viewBox="0 0 24 24" aria-hidden="true">${G[n]}</svg>`;
 
 /* ───────── картинки видов: значок из assets/critters/icon, пока его нет — силуэт цветом вида ───────── */
@@ -53,13 +54,17 @@ export function createUI(root, cb) {
   /* ═════════ экран игры ═════════ */
   const hud = el('u-hud', U);
   const pauseB = el('u-round u-pause', hud, glyph('pause'));
-  const count = el('u-count', hud, '<div class="u-num"><b>0</b><i>/ 0</i></div><div class="u-bar"><i></i></div>'), cN = count.querySelector('b'), cT = count.querySelector('.u-num i'), cB = count.querySelector('.u-bar i');
+  const count = el('u-count', hud, '<div class="u-num"><b>0</b><i>/ 0</i></div><div class="u-bar"><i></i></div><div class="u-nets"></div>'), cN = count.querySelector('b'), cT = count.querySelector('.u-num i'), cB = count.querySelector('.u-bar i');
   const tag = el('u-tag', hud, art('net') + '<span>Ещё сеть!</span>');
-  const row = el('u-row', hud), slotE = [];
-  for (let i = 0; i < SLOTS; i++) { const s = el('u-slot', row); s.innerHTML = '<div class="w"><div class="p"></div><div class="l">' + art('lock') + '</div></div>'; slotE.push({ e: s, w: s.firstChild, p: s.querySelector('.p'), key: '', id: null, x: 0, s: 0 }); }
-  const act = el('u-act', hud, `<div class="f"><div class="sea"></div><div class="p"></div>${art('boots', 'boots')}${art('grab', 'grab')}${art('throw', 'throw')}</div><div class="r"></div>`), actP = act.querySelector('.p'); act.dataset.m = 'none';
+  const tip = el('u-tip', hud), row = el('u-row', hud), tray = el('u-tray', row), slotE = [];
+  for (let i = 0; i < SLOTS; i++) { const s = el('u-slot', row); s.innerHTML = '<div class="w"><div class="p"></div></div>'; slotE.push({ e: s, w: s.firstChild, p: s.querySelector('.p'), key: '', id: null, x: 0, s: 0 }); }
+  /* места за рекламу: каждая карточка открывает одно */
+  const rvE = Array.from({ length: 4 }, () => { const e = el('u-rv', row, `<div class="w">${glyph('ad')}<b>+1</b></div>`); return { e, x: 0 }; }); S.rv = 0;
+  /* следующее место в руках: чей бак ближе всех к полному и сколько осталось */
+  const nxt = el('u-next', row, '<svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="21"/><circle class="v" cx="24" cy="24" r="21" pathLength="100"/></svg><div class="p"></div><b>+1</b>'), nxP = nxt.querySelector('.p'), nxV = nxt.querySelector('.v');
+  const act = el('u-act', hud, `<div class="f"><div class="sea"></div>${art('tank', 'tank')}<div class="p"></div>${art('boots', 'boots')}${art('grab', 'grab')}${art('throw', 'throw')}</div><div class="r"></div><span class="lb"></span>`), actL = act.querySelector('.lb'), actP = act.querySelector('.p'); act.dataset.m = 'none';
   const aim = el('u-aim', hud, '<i></i><b></b>'); const ptrs = el('u-ptrs', hud), ptrE = [];
-  const stick = el('u-stick', hud, '<i></i>'), knob = stick.firstChild;
+  const ghost = el('u-ghost', hud, '<i></i><i></i><i></i><i></i><b></b>'), stick = el('u-stick', hud, '<i></i>'), knob = stick.firstChild;
   const hand = el('u-hand', U, `<div class="path"></div><div class="mv"><div class="ring"></div>${art('point')}</div>`);
 
   /* ═════════ экраны ═════════ */
@@ -78,28 +83,37 @@ export function createUI(root, cb) {
   const how = el('u-how', U, `<div class="u-panel"><div class="three">
       <figure><div class="v v1">${pic('octopus')}${art('point')}</div><figcaption>Нажми — возьмёшь</figcaption></figure>
       <figure><div class="v v2">${art('tank', 'tank')}<div class="sg">${pic('octopus')}${pic('squid')}</div>${art('throw', 'thr')}<div class="fly">${pic('octopus')}</div></div><figcaption>Неси в бак с такой же картинкой</figcaption></figure>
-      <figure><div class="v v3">${art('tank', 'tank')}${art('token', 'tok')}<b class="p1">+1</b><div class="sl"><i></i><i></i><i></i><i class="n">+1</i></div></div><figcaption>Полный бак — ещё место в руках</figcaption></figure></div>
+      <figure><div class="v v3">${art('tank', 'tank')}${art('token', 'tok')}<b class="p1">+1</b><div class="sl"><i></i><i></i><i></i><i class="n">+1</i></div></div><figcaption>Полный бак или реклама — ещё место в руках</figcaption></figure></div>
       ${btn('howok', 'main', glyph('check') + '<span>Понятно</span>')}</div>`);
   const ask = el('u-ask', U, `<div class="u-panel"><p></p><div class="row">${btn('no', 'steel', '<span>Нет</span>')}${btn('yes', 'main', '<span>Да</span>')}</div></div>`); let askF = null;
   const bars = el('u-bars', U, '<i></i><i></i>'), skip = el('u-skip', U, glyph('ff')), toast = el('u-toast', U), fade = el('u-fade', root);
   const $ = (q, r = U) => r.querySelector(q), set = (e, t) => { if (e.textContent !== t) e.textContent = t; };
 
   /* ═════════ раскладка ═════════ */
-  const L = { act: { x: 0, y: 0, r: 52 }, pause: { x: 0, y: 0, r: 22 }, row: { x0: 0, x1: 0, y0: 0 } };
+  const L = { act: { x: 0, y: 0, r: 56 }, pause: { x: 0, y: 0, r: 24 }, row: { x0: 0, x1: 0, y0: 0 }, next: { x: 0, y: 0, r: 0 } };
   function resize(w, h) {
     w = w || S.W; h = h || S.H; S.W = w; S.H = h; const k = S.k = clamp(Math.min(h / 390, w / 760), .8, 1.6); S.w = w / k; S.h = h / k;
     const [a, b] = probe.children; S.in = [a.offsetHeight / k, b.offsetWidth / k, b.offsetHeight / k, a.offsetWidth / k];
     const s = U.style; s.width = S.w + 'px'; s.height = S.h + 'px'; s.transform = k === 1 ? '' : `scale(${k})`; S.in.forEach((v, i) => s.setProperty('--' + 'trbl'[i], v.toFixed(1) + 'px')); layout();
   }
   function layout() {
-    const [t, r, b, l] = S.in, m = S.lefty ? -1 : 1, R = 52, ax = S.w - Math.max(16, r + 4) - R, ay = S.h - Math.max(14, b * .75) - R;
-    L.act = { x: m > 0 ? ax : Math.max(16, l + 4) + R, y: ay, r: R }; L.pause = { x: m > 0 ? Math.max(14, l + 4) + 22 : S.w - Math.max(14, r + 4) - 22, y: Math.max(12, t + 2) + 22, r: 22 };
-    act.style.transform = `translate(${L.act.x - R}px,${L.act.y - R}px)`; pauseB.style.transform = `translate(${L.pause.x - 22}px,${L.pause.y - 22}px)`; U.classList.toggle('lefty', S.lefty); rowLayout();
+    const [t, r, b, l] = S.in, m = S.lefty ? -1 : 1, R = 56, ax = S.w - Math.max(18, r + 4) - R, ay = S.h - Math.max(22, b * .75 + 8) - R;
+    L.act = { x: m > 0 ? ax : Math.max(18, l + 4) + R, y: ay, r: R }; L.pause = { x: m > 0 ? Math.max(14, l + 4) + 24 : S.w - Math.max(14, r + 4) - 24, y: Math.max(10, t + 2) + 24, r: 24 };
+    ghost.style.transform = `translate(${m > 0 ? Math.max(18, l + 4) + 62 : S.w - Math.max(18, r + 4) - 62}px,${S.h - Math.max(18, b * .75 + 4) - 62}px)`;
+    act.style.transform = `translate(${L.act.x - R}px,${L.act.y - R}px)`; pauseB.style.transform = `translate(${L.pause.x - 24}px,${L.pause.y - 24}px)`; U.classList.toggle('lefty', S.lefty); rowLayout();
   }
+  /* лоток: только открытые места и один значок «+1» — без ряда замков */
   function rowLayout() {
-    const half = Math.min(S.w / 2 - 40, (S.lefty ? S.w / 2 - L.act.x : L.act.x - S.w / 2) - L.act.r - 26), o = S.open, lk = SLOTS - o, gl = 4;
-    const size = clamp((half * 2 - lk * (20 + gl)) / o - 6, 34, 52), g = size > 46 ? 7 : 5, yb = S.h - Math.max(10, S.in[2] * .7), tot = o * (size + g) + lk * (20 + gl) - gl; let x = S.w / 2 - tot / 2; L.row = { x0: x - 8, x1: x + tot + 8, y0: yb - size - 16, size };
-    slotE.forEach((s, i) => { const op = i < o, z = op ? size : 20; s.x = x + z / 2; s.s = z; s.e.style.transform = `translate(${s.x.toFixed(1)}px,${(yb - size / 2).toFixed(1)}px)`; s.e.style.setProperty('--z', z + 'px'); x += z + (op ? g : gl); });
+    const half = Math.min(S.w / 2 - 40, (S.lefty ? S.w / 2 - L.act.x : L.act.x - S.w / 2) - L.act.r - 24), o = S.open, more = o < SLOTS && nx.on, rv = Math.min(S.rv, SLOTS - o, rvE.length), g = o + rv > 7 ? 5 : 7, nz = 44, rz = 44, ex = (more ? nz + 10 : 0) + rv * (rz + g) + (rv ? 4 : 0);
+    const size = clamp((half * 2 - ex - 20) / o - g, 34, 56), yb = S.h - Math.max(14, S.in[2] * .7 + 4), tot = o * (size + g) - g + ex; let x = S.w / 2 - tot / 2; L.row = { x0: x - 10, x1: x + tot + 10, y0: yb - size - 14, size };
+    tray.style.transform = `translate(${(x - 9).toFixed(1)}px,${(yb - size - 8).toFixed(1)}px)`; tray.style.width = tot + 18 + 'px'; tray.style.height = size + 16 + 'px';
+    slotE.forEach((s, i) => { const op = i < o; s.s = op ? size : 0; if (op) { s.x = x + size / 2; s.e.style.transform = `translate(${s.x.toFixed(1)}px,${(yb - size / 2).toFixed(1)}px)`; s.e.style.setProperty('--z', size + 'px'); x += size + g; } else s.x = x + nz / 2; });
+    if (rv) x += 4; L.rv = []; rvE.forEach((s, i) => { const op = i < rv; s.e.classList.toggle('on', op); if (!op) return; s.x = x + rz / 2; L.rv.push(s.x); s.e.style.transform = `translate(${s.x.toFixed(1)}px,${(yb - size / 2).toFixed(1)}px)`; x += rz + g; });
+    L.next = { x: x + 3 + nz / 2, y: yb - size / 2, r: more ? nz / 2 : 0 }; nxt.style.transform = `translate(${L.next.x.toFixed(1)}px,${L.next.y.toFixed(1)}px)`; nxt.classList.toggle('on', more);
+  }
+  function setRv(n) { n = clamp(n | 0, 0, rvE.length); if (n === S.rv) return; const was = S.rv; S.rv = n; rowLayout(); if (n > was) rvE.slice(was, n).forEach((s, i) => anim(s.e.firstChild, [{ transform: 'scale(.2)', opacity: 0 }, { transform: 'scale(1.16)', opacity: 1, offset: .6 }, { transform: 'none' }], 380, { delay: i * 90, fill: 'backwards' })); }
+  const nx = { on: false, key: '', v: -1 }; function setNext(o) {
+    const on = !!o; if (on) { if (o.id !== nx.key) { nx.key = o.id; nxP.innerHTML = pic(o.id); } const v = Math.round(clamp(o.k, 0, 1) * 100); if (v !== nx.v) { if (v > nx.v && nx.v >= 0) anim(nxP, [{ transform: 'scale(1.18)' }, { transform: 'none' }], 200); nx.v = v; nxV.style.strokeDasharray = v + ' 100'; nxV.style.opacity = v ? 1 : 0; } } if (on !== nx.on) { nx.on = on; rowLayout(); }
   }
 
   /* ═════════ HUD ═════════ */
@@ -109,8 +123,8 @@ export function createUI(root, cb) {
     cPrev = done; if (total !== cTot) { cTot = total; set(cT, '/ ' + num(total)); } set(cN, num(done)); cB.style.transform = `scaleX(${total ? clamp(done / total, 0, 1) : 0})`;
   }
   function setSlots(list, open, active) {
-    open = clamp(open, 1, SLOTS); if (open !== S.open) { S.open = open; rowLayout(); } S.active = active;
-    for (let i = 0; i < SLOTS; i++) { const it = list[i], id = it ? it.id : null, s = slotE[i], on = i === active && !!id, key = (i >= open ? 'lock' : id ? 'has' : 'free') + (on ? ' on' : '') + (i === open ? ' first' : ''); if (s.key !== key) { s.key = key; s.e.className = 'u-slot ' + key; } if (s.id !== id) { s.id = id; s.p.innerHTML = pic(id); } }
+    open = clamp(open, 1, SLOTS); if (open !== S.open) { S.open = open; rowLayout(); } S.active = active; row.classList.toggle('brim', list.length >= open);
+    for (let i = 0; i < SLOTS; i++) { const it = list[i], id = it ? it.id : null, s = slotE[i], on = i === active && !!id, key = (i >= open ? 'lock' : id ? 'has' : 'free') + (on ? ' on' : ''); if (s.key !== key) { s.key = key; s.e.className = 'u-slot ' + key; } if (s.id !== id) { s.id = id; s.p.innerHTML = pic(id); } }
   }
   function slotFx(n, kind) {
     if (n < 0 || kind === 'full') { row.classList.remove('full'); void row.offsetWidth; row.classList.add('full'); clearTimeout(row._t); row._t = setTimeout(() => row.classList.remove('full'), 520); anim(row, [0, -7, 6, -4, 2, 0].map(x => ({ transform: `translateX(${x}px)` })), 320, { easing: 'linear' }); return; }
@@ -120,8 +134,12 @@ export function createUI(root, cb) {
     else if (kind === 'deny') anim(s.w, [0, -5, 5, -3, 0].map(x => ({ transform: `translateX(${x}px)` })), 260, { easing: 'linear' });
     else if (kind === 'new') { s.e.classList.add('new'); setTimeout(() => s.e.classList.remove('new'), 1400); anim(s.w, [{ transform: 'scale(.4)' }, { transform: 'scale(1.3)', offset: .5 }, { transform: 'none' }], 420); }
   }
-  let aKey = '';
-  function setAction({ mode, id, ok }) { const k = mode + '|' + id + '|' + ok; if (k === aKey) return; const was = aKey.split('|')[1]; aKey = k; act.dataset.m = mode || 'none'; act.classList.toggle('no', !!mode && !ok); if (String(id) !== was) actP.innerHTML = pic(id); }
+  /* кнопка всегда говорит словом, что сделает. Запретных состояний нет: нечего брать или некуда — ведёт туда, где есть дело */
+  const VERB = { take: 'Взять', walk: 'Подойти', throw: { tank: 'Бросить', sea: 'Отпустить', junk: 'Бросить' }, carry: { tank: 'К баку', sea: 'К воротам', junk: 'К бочке' } }, word = (m, kind) => { const v = VERB[m]; return !v ? '' : v[kind || 'tank'] || v; }; let aKey = '';
+  function setAction({ mode, id, full, kind }) { const k = mode + '|' + id + '|' + !!full + '|' + kind; if (k === aKey) return; const was = aKey.split('|'); aKey = k; act.dataset.m = mode || 'none'; act.classList.toggle('call', mode === 'carry' && !!full); set(actL, word(mode, kind)); if (String(id) !== was[1]) actP.innerHTML = pic(id); if (mode && mode !== was[0]) anim(actL, [{ transform: 'translateX(-50%) scale(.86)' }, { transform: 'translateX(-50%)' }], 140); }
+  let tipS = null; function setTip(t) { t = t || ''; if (t === tipS) return; tipS = t; if (t) set(tip, t); tip.classList.toggle('on', !!t); }
+  const setGhost = b => ghost.classList.toggle('on', !!b);
+  const netsE = count.querySelector('.u-nets'); let nK = ''; function setNets(list, done) { const k = list.map(v => v.toFixed(3) + (done >= v ? '+' : '')).join(); if (k === nK) return; nK = k; netsE.innerHTML = list.map(v => `<i class="${done >= v ? 'was' : ''}" style="left:${(v * 100).toFixed(1)}%">${art('net')}</i>`).join(''); }
   const press = b => act.classList.toggle('down', !!b);
   let aimS = null; aim.dataset.s = 'none'; function setAim(s) { if (s !== aimS) { aimS = s; aim.dataset.s = s || 'none'; } }
   function pointers(list) {
@@ -129,16 +147,17 @@ export function createUI(root, cb) {
       const p = list[i]; let q = ptrE[i]; if (!p || !p.on) { if (q && q.on) { q.on = false; q.e.classList.remove('on'); } continue; } if (!q) { q = ptrE[i] = { e: el('u-ptr', ptrs, '<div class="b"></div><i></i>'), key: '', on: false, st: '' }; }
       const key = p.ids.join() + '|' + p.id; if (key !== q.key) { q.key = key; const ids = p.id && p.ids.includes(p.id) ? [p.id, ...p.ids.filter(x => x !== p.id)] : p.ids; q.e.firstChild.innerHTML = ids.map((x, j) => `<span class="${j ? 's' : ''}">${pic(x)}</span>`).join(''); q.wd = 46 + (ids.length - 1) * 28 + 10; q.e.style.setProperty('--wd', q.wd + 'px'); }
       const [t, r, b, l] = S.in, c = Math.cos(p.angle), s = Math.sin(p.angle), hw = q.wd / 2 + 16, hh = 30; let x = clamp(p.x / S.k - c * hw * 0, l + 6 + hw, S.w - r - 6 - hw), y = clamp(p.y / S.k, t + 62 + hh, S.h - b - 90 - hh);
-      if (Math.abs(x - L.act.x) < L.act.r + hw && y > L.act.y - L.act.r - hh - 6) y = L.act.y - L.act.r - hh - 6; const st = `translate(${x.toFixed(0)}px,${y.toFixed(0)}px)`; if (st !== q.st) { q.st = st; q.e.style.transform = st; } const an = Math.round(p.angle * 57.3); if (an !== q.an) { q.an = an; const ex = Math.abs(c) > .3 ? Math.sign(c) * (q.wd / 2 + 9) : 0, ey = Math.abs(c) > .3 ? 0 : Math.sign(s) * 31; q.e.lastChild.style.transform = `translate(${ex}px,${ey}px) rotate(${an}deg)`; }
+      if (Math.abs(x - L.act.x) < L.act.r + hw && y > L.act.y - L.act.r - hh - 6) y = L.act.y - L.act.r - hh - 6; const st = `translate(${x.toFixed(0)}px,${y.toFixed(0)}px)`; if (st !== q.st) { q.st = st; q.e.style.transform = st; } q.x = x; q.y = y; q.k = p.k; q.hw = hw; const an = Math.round(p.angle * 57.3); if (an !== q.an) { q.an = an; const ex = Math.abs(c) > .3 ? Math.sign(c) * (q.wd / 2 + 9) : 0, ey = Math.abs(c) > .3 ? 0 : Math.sign(s) * 31; q.e.lastChild.style.transform = `translate(${ex}px,${ey}px) rotate(${an}deg)`; }
       if (!q.on) { q.on = true; q.e.classList.add('on'); }
     }
   }
   let stOn = false; function setStick(x, y, dx, dy) { if (x === null || x === undefined || dx === null) { if (stOn) { stOn = false; stick.classList.remove('on'); } return; } if (!stOn) { stOn = true; stick.classList.add('on'); } stick.style.transform = `translate(${x / S.k}px,${y / S.k}px)`; knob.style.transform = `translate(${(dx || 0) / S.k}px,${(dy || 0) / S.k}px)`; }
   let hM = '', hD = ''; function setHand(o) { const m = o && o.mode || ''; if (m !== hM) { hM = m; hand.className = 'u-hand ' + m; } if (!m) return; hand.style.transform = `translate(${(o.x / S.k).toFixed(1)}px,${(o.y / S.k).toFixed(1)}px)`; if (m === 'drag') { const d = Math.round((o.x2 - o.x) / S.k) + ',' + Math.round((o.y2 - o.y) / S.k); if (d !== hD) { hD = d; const [a, b] = d.split(','); hand.style.setProperty('--dx', a + 'px'); hand.style.setProperty('--dy', b + 'px'); hand.style.setProperty('--len', Math.hypot(a, b) + 'px'); hand.style.setProperty('--ang', Math.atan2(b, a) + 'rad'); } } }
   /* жетон «+1 место»: появляется над серединой кадра, показывает, чей бак собран, и ложится в новый слот */
-  function binFull(k, ids) {
-    const n = Math.min(S.open, SLOTS - 1), s = slotE[n], y = S.h - S.in[2] - 36, x0 = S.w / 2, y0 = S.h * .40, t = el('u-token', U, `<div class="ids">${(ids || []).map(pic).join('')}</div><div class="c">${art('token')}<b>+1</b></div>`);
-    t.style.transform = `translate(${x0}px,${y0}px)`; const a = t.animate([{ transform: `translate(${x0}px,${y0 + 16}px) scale(.55)` }, { transform: `translate(${x0}px,${y0}px) scale(1.12)`, offset: .2 }, { transform: `translate(${x0}px,${y0}px) scale(1)`, offset: .58 }, { transform: `translate(${s.x}px,${y}px) scale(.3)` }], { duration: 740, easing: 'cubic-bezier(.4,0,.3,1)' }); const end = () => t.remove(); a.onfinish = end; a.oncancel = end; setTimeout(end, 1500);
+  /* plus — дал ли бак место: без него жетон не обещает «+1» и гаснет над баком */
+  function binFull(k, ids, plus = true) {
+    const s = { x: L.next.x }, y = L.next.y, x0 = S.w / 2, y0 = S.h * .40, t = el('u-token', U, `<div class="ids">${(ids || []).map(pic).join('')}</div><div class="c">${art('token')}${plus ? '<b>+1</b>' : `<b class="ok">${glyph('check')}</b>`}</div>`);
+    t.style.transform = `translate(${x0}px,${y0}px)`; const a = t.animate([{ transform: `translate(${x0}px,${y0 + 16}px) scale(.55)` }, { transform: `translate(${x0}px,${y0}px) scale(1.12)`, offset: .2 }, { transform: `translate(${x0}px,${y0}px) scale(1)`, offset: .58 }, plus ? { transform: `translate(${s.x}px,${y}px) scale(.3)` } : { transform: `translate(${x0}px,${y0 - 24}px) scale(.9)`, opacity: 0 }], { duration: 740, easing: 'cubic-bezier(.4,0,.3,1)' }); const end = () => t.remove(); a.onfinish = end; a.oncancel = end; setTimeout(end, 1500);
   }
   let tagT = 0; function haul(n) { tag.classList.add('on'); anim(tag, [{ transform: 'translate(-50%,-70px) rotate(-9deg)' }, { transform: 'translate(-50%,8px) rotate(5deg)', offset: .4 }, { transform: 'translate(-50%,-2px) rotate(-3deg)', offset: .7 }, { transform: 'translate(-50%,0)' }], 620); clearTimeout(tagT); tagT = setTimeout(() => tag.classList.remove('on'), 2400); if (n) setCount(cPrev, n); }
   let toT = 0; function setToast(s) { clearTimeout(toT); if (!s) return toast.classList.remove('on'); toast.textContent = s; toast.classList.add('on'); toT = setTimeout(() => toast.classList.remove('on'), 1800); }
@@ -192,12 +211,12 @@ export function createUI(root, cb) {
   /* ═════════ что под точкой ═════════ */
   function hit(x, y) {
     if (S.screen !== 'play' || S.hud < .5) return null; x /= S.k; y /= S.k; const a = L.act, p = L.pause;
-    if (Math.hypot(x - a.x, y - a.y) < a.r + AIM) return 'action'; if (Math.hypot(x - p.x, y - p.y) < p.r + 10) return 'pause';
-    if (y > L.row.y0 && x > L.row.x0 && x < L.row.x1) { let b = 0, d = 1e9; slotE.forEach((s, i) => { const v = Math.abs(x - s.x) - s.s / 2; if (v < d) { d = v; b = i; } }); return { slot: b }; } return null;
+    if (Math.hypot(x - a.x, y - a.y) < a.r + AIM) return 'action'; if (Math.hypot(x - p.x, y - p.y) < p.r + 10) return 'pause'; for (const q of ptrE) if (q.on && Math.abs(x - q.x) < q.hw + 8 && Math.abs(y - q.y) < 34) return { bin: q.k }; if (y > L.row.y0 - 4) for (const q of L.rv || []) if (Math.abs(x - q) <= 25) return 'rv'; if (L.next.r && Math.hypot(x - L.next.x, y - L.next.y) < L.next.r + 5) return 'next';
+    if (y > L.row.y0 && x > L.row.x0 && x < L.row.x1) { let b = 0, d = 1e9; slotE.forEach((s, i) => { if (i >= S.open) return; const v = Math.abs(x - s.x) - s.s / 2; if (v < d) { d = v; b = i; } }); return { slot: b }; } return null;
   }
 
   setFade(0); letterbox(0); skipHint(0); resize(root.clientWidth || 844, root.clientHeight || 390); setSlots([], 4, -1);
   setProgress({ levels: LEVELS.map((l, i) => ({ name: l.name, weather: l.weather, pct: 0, open: !i, total: Object.values(l.n).reduce((a, b) => a + b, 0) })), unlockAll: false, muted: false, sens: 1, lefty: false, level: 0 });
   for (const s of SPECIES) { const im = new Image(); im.onerror = () => lost.add(s.id); im.src = BASE + 'critters/icon/' + s.id + '.webp'; }
-  return { resize, screen, setLevel, setCount, setSlots, slotFx, setAction, press, setAim, pointers, stick: setStick, hand: setHand, binFull, haul, toast: setToast, fade: setFade, letterbox, hud: setHud, skipHint, skipTap, result, setProgress, hit, how: b => how.classList.toggle('on', b !== false), ask: confirm, get screenName() { return S.screen; } };
+  return { resize, screen, setLevel, setCount, setSlots, slotFx, setAction, press, word, actAt: () => [L.act.x * S.k, (L.act.y - 14) * S.k], setAim, setNext, setRv, rvAt: () => L.rv && L.rv.length ? [L.rv[0] * S.k, L.next.y * S.k] : null, setTip, setGhost, setNets, pointers, stick: setStick, hand: setHand, binFull, haul, toast: setToast, fade: setFade, letterbox, hud: setHud, skipHint, skipTap, result, setProgress, hit, how: b => how.classList.toggle('on', b !== false), ask: confirm, get screenName() { return S.screen; } };
 }

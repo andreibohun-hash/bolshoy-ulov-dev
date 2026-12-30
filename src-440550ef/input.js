@@ -22,7 +22,7 @@ export function createInput(canvas, stage, h) {
     const p = ptr.get(e.pointerId); if (!p) return; ptr.delete(e.pointerId); const cancel = e.type === 'pointercancel';
     if (act === e.pointerId) { act = null; h.action(false); } if (stick === e.pointerId) { stick = null; I.jx = I.jy = 0; h.stickAt(null); }
     if (p.mode === 'look' || p.look) { I.dragging = [...ptr.values()].some(q => q.mode === 'look'); if (performance.now() - I.last > 60) I.vx = I.vy = 0; }
-    if (cancel || p.mode === 'off') return; if (p.mode === 'ui' && !p.moved) { if (p.hit === 'pause') h.pause(); else if (p.hit && p.hit.slot !== undefined) h.slot(p.hit.slot); } else if (!p.mode && performance.now() - p.t < 450) h.tap(p.x0, p.y0);
+    if (cancel || p.mode === 'off') return; if (p.mode === 'ui' && !p.moved) { if (p.hit === 'pause') h.pause(); else if (p.hit === 'next') h.next(); else if (p.hit === 'rv') h.rv(); else if (p.hit && p.hit.bin !== undefined) h.bin(p.hit.bin); else if (p.hit && p.hit.slot !== undefined) h.slot(p.hit.slot); } else if (!p.mode && performance.now() - p.t < 450) h.tap(p.x0, p.y0);
   }
   canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up); canvas.addEventListener('lostpointercapture', e => { if (ptr.has(e.pointerId)) up({ pointerId: e.pointerId, type: 'pointercancel' }); }); canvas.addEventListener('contextmenu', e => e.preventDefault());
   canvas.addEventListener('wheel', e => { if (I.on) h.wheel(Math.sign(e.deltaY)); e.preventDefault(); }, { passive: false });
