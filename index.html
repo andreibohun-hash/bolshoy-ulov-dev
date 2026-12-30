@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0b1a22">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
+<meta name="build" content="dev 2026-12-30 15:08"><meta name="robots" content="noindex"><title>DEV · Большой улов</title>
+<link rel="icon" href="assets/ui/icon.png"><link rel="apple-touch-icon" href="assets/ui/icon.png">
+<meta name="description" content="Шторм, трос лопнул, вся палуба завалена живым уловом. Разбери его по бакам и узнай, кто лежит под кучей.">
+<meta property="og:title" content="Большой улов"><meta property="og:description" content="Шторм, трос лопнул, вся палуба завалена живым уловом."><meta property="og:image" content="https://andreibohun-hash.github.io/bolshoy-ulov/assets/ui/og.jpg">
+<link rel="stylesheet" href="src-0cb5bf9a/ui.css">
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#071117;overscroll-behavior:none;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none}
+/* телефон держат вертикально — кадр поворачивается на 90°, верх телефона становится левым краем */
+#app{position:fixed;left:0;top:0;transform-origin:0 0;overflow:hidden;background:#0b1a22;--st:env(safe-area-inset-top);--sr:env(safe-area-inset-right);--sb:env(safe-area-inset-bottom);--sl:env(safe-area-inset-left)}
+#app.rot{--st:env(safe-area-inset-right);--sr:env(safe-area-inset-bottom);--sb:env(safe-area-inset-left);--sl:env(safe-area-inset-top)}
+#c{position:absolute;inset:0;display:block;touch-action:none}
+#ui{position:absolute;inset:0;pointer-events:none}
+#load{position:absolute;inset:0;display:grid;place-items:center;background:radial-gradient(120% 90% at 50% 30%,#17394a,#08151c);z-index:9;color:#ffe9c4;font:600 15px/1.4 system-ui,sans-serif;text-align:center}
+#load div{width:min(46%,280px);height:7px;border-radius:9px;background:#ffffff1f;overflow:hidden}
+#load i{display:block;width:4%;height:100%;border-radius:9px;background:linear-gradient(90deg,#ff8a2b,#ffd27a);transition:width .3s}
+</style>
+<script type="importmap">{"imports":{"three":"./vendor/three.module.js","three/addons/":"./vendor/addons/"}}</script>
+</head>
+<body>
+<div id="app"><canvas id="c"></canvas><div id="ui"></div><div id="load"><div><i></i></div></div></div>
+<script type="module" src="src-0cb5bf9a/main.js" onerror="try{if(!sessionStorage.buMain){sessionStorage.buMain=1;setTimeout(function(){location.reload()},900)}else document.getElementById('load').textContent='Не загрузилось. Проверь связь и обнови страницу.'}catch(e){}"></script>
+</body>
+</html>

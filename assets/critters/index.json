@@ -1,0 +1,222 @@
+{
+ "octopus": {
+  "file": "octopus.glb",
+  "tris": [
+   1600,
+   560,
+   119
+  ],
+  "tex": 1024,
+  "kb": 167
+ },
+ "seabass": {
+  "file": "seabass.glb",
+  "tris": [
+   1550,
+   480,
+   110
+  ],
+  "tex": 1024,
+  "kb": 111
+ },
+ "crab": {
+  "file": "crab.glb",
+  "tris": [
+   1600,
+   558,
+   150
+  ],
+  "tex": 1024,
+  "kb": 134
+ },
+ "puffer": {
+  "file": "puffer.glb",
+  "tris": [
+   1550,
+   478,
+   116
+  ],
+  "tex": 768,
+  "kb": 118
+ },
+ "mackerel": {
+  "file": "mackerel.glb",
+  "tris": [
+   1000,
+   318,
+   96
+  ],
+  "tex": 1024,
+  "kb": 100
+ },
+ "tuna": {
+  "file": "tuna.glb",
+  "tris": [
+   2000,
+   618,
+   120
+  ],
+  "tex": 1024,
+  "kb": 113
+ },
+ "flounder": {
+  "file": "flounder.glb",
+  "tris": [
+   1549,
+   480,
+   115
+  ],
+  "tex": 768,
+  "kb": 112
+ },
+ "squid": {
+  "file": "squid.glb",
+  "tris": [
+   1700,
+   560,
+   132
+  ],
+  "tex": 1024,
+  "kb": 156
+ },
+ "bottle": {
+  "file": "bottle.glb",
+  "tris": [
+   900,
+   300,
+   90
+  ],
+  "tex": 512,
+  "kb": 38
+ },
+ "tire": {
+  "file": "tire.glb",
+  "tris": [
+   1400,
+   460,
+   119
+  ],
+  "tex": 512,
+  "kb": 70
+ },
+ "boot": {
+  "file": "boot.glb",
+  "tris": [
+   1399,
+   460,
+   115
+  ],
+  "tex": 512,
+  "kb": 51
+ },
+ "jelly": {
+  "file": "jelly.glb",
+  "tris": [
+   1500,
+   580,
+   125
+  ],
+  "tex": 768,
+  "kb": 86
+ },
+ "angler": {
+  "file": "angler.glb",
+  "tris": [
+   1550,
+   478,
+   116
+  ],
+  "tex": 768,
+  "kb": 80
+ },
+ "turtle": {
+  "file": "turtle.glb",
+  "tris": [
+   2200,
+   660,
+   118
+  ],
+  "tex": 768,
+  "kb": 106
+ },
+ "shrimp": {
+  "file": "shrimp.glb",
+  "tris": [
+   1300,
+   640,
+   180
+  ],
+  "tex": 512,
+  "kb": 58
+ },
+ "hammer": {
+  "file": "hammer.glb",
+  "tris": [
+   2698,
+   800,
+   120
+  ],
+  "tex": 1024,
+  "kb": 85
+ },
+ "sword": {
+  "file": "sword.glb",
+  "tris": [
+   2698,
+   800,
+   120
+  ],
+  "tex": 1024,
+  "kb": 98
+ },
+ "mahi": {
+  "file": "mahi.glb",
+  "tris": [
+   1548,
+   480,
+   114
+  ],
+  "tex": 768,
+  "kb": 125
+ },
+ "moray": {
+  "file": "moray.glb",
+  "tris": [
+   1198,
+   398,
+   108
+  ],
+  "tex": 768,
+  "kb": 129
+ },
+ "lobster": {
+  "file": "lobster.glb",
+  "tris": [
+   1598,
+   558,
+   150
+  ],
+  "tex": 768,
+  "kb": 113
+ },
+ "ray": {
+  "file": "ray.glb",
+  "tris": [
+   1550,
+   480,
+   116
+  ],
+  "tex": 1024,
+  "kb": 87
+ },
+ "star": {
+  "file": "star.glb",
+  "tris": [
+   998,
+   318,
+   96
+  ],
+  "tex": 512,
+  "kb": 74
+ }
+}
